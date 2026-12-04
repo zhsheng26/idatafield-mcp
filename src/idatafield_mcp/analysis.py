@@ -11,12 +11,38 @@ from .client import ApiClient
 from .constants import classify_pricing, product_type_label, space_type_label, subject_label
 
 
+SECTION_KEYS = ["overview", "supply", "providers", "pricing", "trend",
+                "spaces", "scenes", "demands"]
+SECTION_LABELS = {
+    "overview": "运营概览与核心洞察",
+    "supply": "产品供给结构（行业/主体/类型）",
+    "providers": "供方竞争与热门产品",
+    "pricing": "定价模式",
+    "trend": "上架趋势",
+    "spaces": "数据空间生态",
+    "scenes": "应用场景",
+    "demands": "数据需求",
+}
+
+
+def normalize_sections(sections=None) -> list:
+    """规范化维度选择；overview 始终保留。"""
+    if not sections:
+        return list(SECTION_KEYS)
+    if isinstance(sections, str):
+        sections = [x.strip() for x in sections.replace("，", ",").split(",") if x.strip()]
+    picked = [x for x in sections if x in SECTION_KEYS]
+    if "overview" not in picked:
+        picked = ["overview"] + picked
+    return picked or list(SECTION_KEYS)
+
+
 def _counter_to_list(counter: collections.Counter, top=None):
     items = counter.most_common(top)
     return [{"name": k, "value": v} for k, v in items]
 
 
-def build_operations_analysis(client: ApiClient, *, top_n=10) -> dict:
+def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> dict:
     products_raw = catalog.fetch_all_products(client)
     spaces_raw = catalog.fetch_all_spaces(client)
     scenes_raw = catalog.fetch_all_scenes(client)
@@ -143,7 +169,39 @@ def build_operations_analysis(client: ApiClient, *, top_n=10) -> dict:
         "demands": demands,
     }
     analysis["insights"] = _build_insights(analysis)
-    return analysis
+    analysis["sections"] = normalize_sections(sections)
+    return _prune_sections(analysis)
+
+
+def _prune_sections(a: dict) -> dict:
+    """按选定维度裁剪分析结果；overview 始终保留。"""
+    secs = a["sections"]
+    out = {"generatedAt": a["generatedAt"], "sections": secs, "insights": a["insights"]}
+    if "overview" in secs:
+        out["overview"] = a["overview"]
+    p = {}
+    prod = a["products"]
+    if "supply" in secs:
+        for k in ("byIndustry", "bySubject", "byType"):
+            p[k] = prod[k]
+    if "providers" in secs:
+        for k in ("byProvider", "topProvidersByVisits", "topByVisits"):
+            p[k] = prod[k]
+    if "pricing" in secs:
+        p["byPricing"] = prod["byPricing"]
+    if "trend" in secs:
+        p["publishTrend"] = prod["publishTrend"]
+    if "overview" in secs:
+        p["avgVisits"] = prod["avgVisits"]
+    if p:
+        out["products"] = p
+    if "spaces" in secs:
+        out["spaces"] = a["spaces"]
+    if "scenes" in secs:
+        out["scenes"] = a["scenes"]
+    if "demands" in secs:
+        out["demands"] = a["demands"]
+    return out
 
 
 def _build_insights(a: dict) -> list:

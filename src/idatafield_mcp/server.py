@@ -6,10 +6,11 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
-from . import account, analysis, catalog
+from . import account, analysis, catalog, personal
 from .client import ApiClient, ApiError
 from .auth import AuthManager
-from .report import build_excel_report, build_html_report
+from .report import (build_excel_report, build_html_report,
+                     build_personal_excel_report, build_personal_html_report)
 
 mcp = FastMCP(
     "idatafield",
@@ -202,24 +203,88 @@ def get_connection_status() -> dict:
     return _auth.status()
 
 
+@mcp.tool()
+def configure_credentials(token: str = "", username: str = "", password: str = "") -> dict:
+    """运行时配置登录凭据以启用个人数据，无需重启 MCP。
+    二选一：传入 token；或同时传入 username 与 password。
+    凭据不会回显；成功后校验身份并返回连接状态，失败则回滚为公开模式。"""
+    if not token and not (username and password):
+        return {"ok": False, "error": "请提供 token，或同时提供 username 与 password。"}
+    if token:
+        _auth.set_token(token)
+    else:
+        _auth.set_password(username, password)
+    try:
+        prof = account.get_profile(_client)
+        st = _auth.status()
+        return {"ok": True, "mode": st["mode"], "authSource": st["authSource"],
+                "username": st["username"], "tokenExpiresAt": st["tokenExpiresAt"],
+                "user": {"userName": prof.get("userName"), "id": prof.get("id")}}
+    except Exception as e:
+        _auth.clear()
+        return {"ok": False, "error": str(e),
+                "hint": "凭据无效或登录失败，已恢复公开数据模式。"}
+
+
+@mcp.tool()
+def logout() -> dict:
+    """清除运行时凭据与本地 token 缓存，恢复公开数据模式。"""
+    _auth.clear()
+    return {"ok": True, **_auth.status()}
+
+
 # ---------------- 分析与报告工具 ----------------
 @mcp.tool()
-def analyze_operations(top_n: int = 10) -> dict:
-    """全量运营分析：产品/空间/场景/需求规模，行业/供方/主体/定价/类型分布，上架趋势，
-    热度排行，空间生态，以及自动归纳的运营洞察。评估星罗数场运营情况的核心工具。"""
+def analyze_personal() -> dict:
+    """个人数据运营分析（需已登录）：交易概览、订单（采购/供应）、用量、账户与空间、
+    消息及自动洞察。未登录请先调用 configure_credentials。"""
     try:
-        return analysis.build_operations_analysis(_client, top_n=top_n)
+        return personal.build_personal_analysis(_client)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def generate_personal_report(output_dir: str = "", format: str = "both") -> dict:
+    """生成个人账户数据分析报告（需已登录）。format: html/excel/both。
+    输出离线 HTML 与/或 Excel，返回文件绝对路径与账户洞察。"""
+    try:
+        a = personal.build_personal_analysis(_client)
+        d = _report_dir(output_dir)
+        stamp = a["generatedAt"].replace(":", "").replace(" ", "_").replace("-", "")
+        result = {"outputDir": str(d.resolve()), "files": []}
+        if format in ("html", "both"):
+            p = build_personal_html_report(a, d / f"idatafield_personal_{stamp}.html")
+            result["files"].append(str(p.resolve()))
+        if format in ("excel", "both"):
+            p = build_personal_excel_report(a, d / f"idatafield_personal_{stamp}.xlsx")
+            result["files"].append(str(p.resolve()))
+        result["metrics"] = a["metrics"]
+        result["insights"] = a["insights"]
+        return result
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def analyze_operations(top_n: int = 10, sections: str = "") -> dict:
+    """运营分析（可按维度选择）。sections 为逗号分隔：
+    overview,supply,providers,pricing,trend,spaces,scenes,demands；
+    留空=全部。overview 始终包含。"""
+    try:
+        return analysis.build_operations_analysis(_client, top_n=top_n, sections=sections)
     except Exception as e:
         return _err(e)
 
 
 @mcp.tool()
 def generate_operations_report(output_dir: str = "", format: str = "both",
-                               top_n: int = 10) -> dict:
-    """生成美观的运营分析报告。format: html/excel/both。输出单文件离线 HTML（交互图表）
-    和/或 Excel 工作簿（含原生图表）。返回生成文件的绝对路径。"""
+                               top_n: int = 10, sections: str = "") -> dict:
+    """生成运营分析报告（可按维度选择）。format: html/excel/both；
+    sections 为逗号分隔的维度（overview,supply,providers,pricing,trend,spaces,scenes,demands），
+    留空=全部。返回生成文件的绝对路径与核心洞察。"""
     try:
-        a = analysis.build_operations_analysis(_client, top_n=top_n)
+        a = analysis.build_operations_analysis(_client, top_n=top_n, sections=sections)
         d = _report_dir(output_dir)
         stamp = a["generatedAt"].replace(":", "").replace(" ", "_").replace("-", "")
         result = {"outputDir": str(d.resolve()), "files": []}

@@ -215,6 +215,38 @@ class AuthManager:
             return self._token
         return self.login()
 
+    # ---- 运行时凭据配置（供 MCP 工具调用，无需重启） ----
+    def set_token(self, token: str) -> None:
+        """运行时切换为 token 模式。"""
+        self.token_env = (token or "").strip()
+        self.username = ""
+        self.password = ""
+        self._token = None
+        self._exp = _jwt_exp(self.token_env) if self.token_env else 0.0
+        self._loaded_from_cache = False
+
+    def set_password(self, username: str, password: str) -> None:
+        """运行时切换为账号密码模式。"""
+        self.username = (username or "").strip()
+        self.password = password or ""
+        self.token_env = ""
+        self._token = None
+        self._exp = 0.0
+        self._loaded_from_cache = False
+
+    def clear(self) -> None:
+        """清除运行时凭据并删除本地 token 缓存。"""
+        self.token_env = ""
+        self.username = ""
+        self.password = ""
+        self._token = None
+        self._exp = 0.0
+        self._loaded_from_cache = False
+        try:
+            _cache_path().unlink(missing_ok=True)
+        except Exception:
+            pass
+
     def auth_headers(self) -> dict:
         h = self.client_headers()
         h["Authorization"] = "Bearer " + self.get_token()

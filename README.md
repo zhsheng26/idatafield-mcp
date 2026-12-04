@@ -77,13 +77,30 @@ STDIO 类型，使用 PyPI 包 `idatafield-mcp`，通过 `uvx` 运行。**默认
 - `generate_operations_report`：生成**单文件离线 HTML 报告**（内联 ECharts 交互图表）+ **Excel 工作簿**（含原生图表）
 - `export_data`：任意实体导出 CSV/XLSX
 
-## 工具清单
+## 工具清单（24 个）
 
 | 类别 | 工具 |
 |---|---|
+| 连接管理 | `get_connection_status` `configure_credentials` `logout` |
 | 公开数据 | `search_products` `get_product_detail` `list_data_spaces` `list_demands` `get_demand_detail` `list_scenes` `list_resources` `global_search` `list_news` |
-| 个人数据（需登录） | `get_my_profile` `list_my_orders` `get_transaction_summary` `get_usage_details` `get_account_summary` `list_my_spaces` `get_my_messages` |
+| 个人数据（需登录） | `get_my_profile` `list_my_orders` `get_transaction_summary` `get_usage_details` `get_account_summary` `list_my_spaces` `get_my_messages` `analyze_personal` `generate_personal_report` |
 | 分析报告 | `analyze_operations` `generate_operations_report` `export_data` |
+
+## 交互式分析流程（配合 Skill）
+
+1. **选范围**：询问用户分析哪些维度（供给/供方/定价/趋势/空间/场景/需求），映射为 `sections` 参数。
+2. **问个人数据**：询问是否分析个人交易/用量；需要时引导用户提供 token（推荐）或账号密码。
+3. **配凭据**：调用 `configure_credentials(token=...)` 或 `configure_credentials(username=..., password=...)`，**运行时生效、无需重启**。
+4. **出报告**：`generate_operations_report(sections=..., format="both")`；个人数据用 `generate_personal_report`。
+5. **自检交付**：核对维度一致、数字准确、空数据如实说明，给出绝对路径 + 核心结论 + 行动建议。
+
+## 报告风格
+
+面向运营负责人/管理层的"运营体检"：结论先行、数据支撑、可执行。
+固定结构：封面 → KPI 概览 → 核心洞察 → 分维度分析 → 风险与机会 → 行动建议 → 口径附录。
+视觉：深蓝/青色主色、白底卡片、克制留白；KPI 卡片 + 交互图表 + 表格；结构用环形图、趋势用折线、排名用横向条形。
+文案：短句、数字化；每个判断有数据支撑；禁用无依据的"大幅/显著"；区分公开快照与真实交易数据。
+详见 [`skills/idatafield-analysis/SKILL.md`](skills/idatafield-analysis/SKILL.md)。
 
 ## 快速开始（本地）
 

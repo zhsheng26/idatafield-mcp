@@ -1,4 +1,4 @@
-"""美观的单文件 HTML 运营报告模板（内联 ECharts，离线可用）。"""
+"""美观的单文件 HTML 运营报告模板（内联 ECharts，支持维度裁剪）。"""
 from __future__ import annotations
 
 import json
@@ -20,15 +20,15 @@ _TEMPLATE = r"""<!DOCTYPE html>
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
-  background:var(--bg);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1200px;margin:0 auto;padding:0 20px 60px}
+  background:var(--bg);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px 64px}
 .hero{background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 45%,#0ea5e9 100%);
-  color:#fff;padding:48px 40px;border-radius:0 0 28px 28px;margin-bottom:28px;
+  color:#fff;padding:52px 42px;border-radius:0 0 30px 30px;margin-bottom:28px;
   box-shadow:0 12px 40px rgba(37,99,235,.25)}
-.hero h1{font-size:30px;font-weight:800;letter-spacing:.5px;margin-bottom:10px}
-.hero .meta{font-size:14px;opacity:.9}
+.hero h1{font-size:31px;font-weight:800;letter-spacing:.5px;margin-bottom:10px}
+.hero .meta{font-size:14px;opacity:.92}
 .hero .tag{display:inline-block;background:rgba(255,255,255,.18);padding:3px 12px;
-  border-radius:999px;font-size:12px;margin-top:14px;backdrop-filter:blur(4px)}
+  border-radius:999px;font-size:12px;margin-top:16px;margin-right:8px;backdrop-filter:blur(4px)}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
 .kpi{background:var(--card);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow);
   border:1px solid var(--line);position:relative;overflow:hidden}
@@ -40,7 +40,7 @@ body{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif
 .kpi:nth-child(6)::before{background:var(--rose)}
 .kpi:nth-child(7)::before{background:var(--brand2)}
 .kpi:nth-child(8)::before{background:var(--accent)}
-.kpi .v{font-size:30px;font-weight:800;color:var(--ink);line-height:1.2}
+.kpi .v{font-size:30px;font-weight:800;line-height:1.2}
 .kpi .l{font-size:13px;color:var(--sub);margin-top:4px}
 .section{background:var(--card);border-radius:18px;padding:26px 28px;margin-bottom:24px;
   box-shadow:var(--shadow);border:1px solid var(--line)}
@@ -59,8 +59,7 @@ body{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif
 .chart.tall{height:400px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line)}
-th{background:#f8fafc;color:var(--sub);font-weight:600;font-size:12.5px;
-  text-transform:uppercase;letter-spacing:.3px}
+th{background:#f8fafc;color:var(--sub);font-weight:600;font-size:12.5px;letter-spacing:.3px}
 tbody tr:hover{background:#f8fafc}
 td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
@@ -68,93 +67,118 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .b-nego{background:#fef3c7;color:#92400e}
 .rank{display:inline-flex;width:22px;height:22px;border-radius:6px;background:#eef2ff;color:#3730a3;
   font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:8px}
-.footer{text-align:center;color:var(--sub);font-size:12.5px;margin-top:30px}
+.footer{text-align:center;color:var(--sub);font-size:12.5px;margin-top:30px;line-height:1.9}
+.note{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+  color:var(--sub);font-size:13px;margin-top:8px}
 @media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}
-  .hero{padding:32px 24px}.hero h1{font-size:23px}}
+  .hero{padding:34px 24px}.hero h1{font-size:23px}}
 </style>
 </head>
 <body>
 <div class="hero">
   <h1>{{ title }}</h1>
   <div class="meta">数据来源：www.idatafield.com 公开门户接口 · 报告生成时间 {{ generatedAt }}</div>
-  <span class="tag">星罗数场 · 可信数据流通平台运营洞察</span>
+  <span class="tag">星罗数场 · 可信数据流通平台</span>
+  <span class="tag">分析维度 {{ secs|length }} 项</span>
 </div>
 <div class="wrap">
+  {% if 'overview' in secs and kpis %}
   <div class="kpis">
     {% for k in kpis %}<div class="kpi"><div class="v">{{ k.value }}</div><div class="l">{{ k.label }}</div></div>{% endfor %}
   </div>
-
   <div class="section">
     <h2>核心运营洞察</h2>
-    <div class="desc">基于全量公开目录数据自动归纳的关键结论</div>
+    <div class="desc">结论先行：以下为基于全量公开目录数据自动归纳的关键判断</div>
     <ol class="insights">{% for i in insights %}<li>{{ i }}</li>{% endfor %}</ol>
   </div>
+  {% endif %}
 
+  {% if 'supply' in secs %}
   <div class="section">
     <h2>数据产品供给结构</h2>
-    <div class="desc">行业 / 供方 / 数据主体 / 定价 / 类型多维分布</div>
+    <div class="desc">行业分布、数据主体构成与产品类型</div>
     <div class="grid2">
       <div id="c_industry" class="chart tall"></div>
-      <div id="c_provider" class="chart tall"></div>
       <div id="c_subject" class="chart"></div>
-      <div id="c_pricing" class="chart"></div>
+      <div id="c_type" class="chart"></div>
     </div>
   </div>
+  {% endif %}
 
+  {% if 'providers' in secs %}
   <div class="section">
-    <h2>上架趋势与活跃度</h2>
-    <div class="desc">产品上架月度节奏反映平台运营推广节点</div>
-    <div id="c_trend" class="chart"></div>
-  </div>
-
-  <div class="section">
-    <h2>热门数据产品 TOP{{ top_products|length }}</h2>
-    <div class="desc">按访问量排序，反映市场需求热度</div>
-    <table><thead><tr><th>#</th><th>产品名称</th><th>供方</th><th>行业</th><th>定价</th><th style="text-align:right">访问量</th></tr></thead>
+    <h2>供方竞争与热门产品</h2>
+    <div class="desc">按访问量识别头部供方与需求热度</div>
+    <div id="c_provider" class="chart tall"></div>
+    <table style="margin-top:18px"><thead><tr><th>#</th><th>产品名称</th><th>供方</th><th>行业</th><th>定价</th><th style="text-align:right">访问量</th></tr></thead>
     <tbody>{% for p in top_products %}<tr>
       <td><span class="rank">{{ loop.index }}</span></td>
       <td>{{ p.name }}</td><td>{{ p.provider }}</td><td>{{ p.industry }}</td>
       <td><span class="badge {{ p.badge }}">{{ p.pricing }}</span></td>
       <td class="num">{{ p.visits }}</td></tr>{% endfor %}</tbody></table>
   </div>
+  {% endif %}
 
+  {% if 'pricing' in secs %}
+  <div class="section">
+    <h2>定价模式</h2>
+    <div class="desc">免费 / 付费 / 面议构成，反映商业化程度</div>
+    <div id="c_pricing" class="chart"></div>
+  </div>
+  {% endif %}
+
+  {% if 'trend' in secs %}
+  <div class="section">
+    <h2>上架趋势与运营节奏</h2>
+    <div class="desc">产品上架月度节奏，识别集中上线与推广节点</div>
+    <div id="c_trend" class="chart"></div>
+  </div>
+  {% endif %}
+
+  {% if 'spaces' in secs %}
   <div class="section">
     <h2>数据空间生态</h2>
     <div class="desc">空间类型构成与挂载产品规模</div>
-    <div class="grid2">
-      <div id="c_spacetype" class="chart"></div>
-      <div id="c_sceneindustry" class="chart"></div>
-    </div>
+    <div class="grid2"><div id="c_spacetype" class="chart"></div><div class="note">数据空间是平台运营的核心载体：观察空间类型、成员数与产品挂载量，可评估生态活跃度。</div></div>
     <table style="margin-top:20px"><thead><tr><th>数据空间</th><th>类型</th><th>运营主体</th>
       <th style="text-align:right">产品数</th><th style="text-align:right">成员数</th><th style="text-align:right">交易数</th></tr></thead>
     <tbody>{% for s in spaces %}<tr><td>{{ s.name }}</td><td>{{ s.type }}</td><td>{{ s.owner }}</td>
       <td class="num">{{ s.products }}</td><td class="num">{{ s.members }}</td><td class="num">{{ s.trades }}</td></tr>{% endfor %}</tbody></table>
   </div>
+  {% endif %}
 
+  {% if 'scenes' in secs or 'demands' in secs %}
   <div class="section">
     <h2>应用场景与数据需求</h2>
     <div class="desc">场景落地行业分布与需求侧活跃情况</div>
-    <table><thead><tr><th>热门场景</th><th>行业</th><th>所属空间</th><th style="text-align:right">访问量</th></tr></thead>
+    {% if 'scenes' in secs %}<div id="c_sceneindustry" class="chart tall"></div>
+    <table style="margin-top:16px"><thead><tr><th>热门场景</th><th>行业</th><th>所属空间</th><th style="text-align:right">访问量</th></tr></thead>
     <tbody>{% for s in top_scenes %}<tr><td>{{ s.name }}</td><td>{{ s.industry }}</td><td>{{ s.space }}</td>
-      <td class="num">{{ s.visits }}</td></tr>{% endfor %}</tbody></table>
-    {% if demands %}<h2 style="margin-top:26px">最新数据需求</h2>
+      <td class="num">{{ s.visits }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    {% if 'demands' in secs %}<h2 style="margin-top:26px">最新数据需求</h2>
     <table style="margin-top:12px"><thead><tr><th>需求名称</th><th>行业</th><th>地区</th><th>发布时间</th></tr></thead>
     <tbody>{% for d in demands %}<tr><td>{{ d.name }}</td><td>{{ d.industry }}</td><td>{{ d.region }}</td><td>{{ d.publishTime }}</td></tr>{% endfor %}</tbody></table>{% endif %}
   </div>
+  {% endif %}
 
-  <div class="footer">本报告由 idatafield-mcp 自动生成 · 数据截至 {{ generatedAt }} · 仅供运营分析参考</div>
+  <div class="footer">
+    本报告由 idatafield-mcp 自动生成 · 数据截至 {{ generatedAt }}<br>
+    口径说明：数据为平台公开门户快照，不含真实交易额；定价按平台 isFree 口径（免费/付费/面议）；访问量为累计 PV，非成交指标。
+  </div>
 </div>
 <script>{{ echarts_js }}</script>
 <script>
 const DATA = {{ data_json }};
+const P = DATA.products || {};
 const PALETTE = ['#2563eb','#0ea5e9','#10b981','#f59e0b','#8b5cf6','#f43f5e','#14b8a6','#6366f1','#ec4899','#84cc16'];
-function bar(el, items, horizontal, color){
-  const c = echarts.init(document.getElementById(el));
+function el(id){ return document.getElementById(id); }
+function bar(id, items, horizontal, color){
+  if(!el(id) || !items || !items.length) return;
+  const c = echarts.init(el(id));
   const names = items.map(x=>x.name), vals = items.map(x=>x.value);
   c.setOption({
-    color:[color||'#2563eb'],
-    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
-    grid:{left:horizontal?160:50,right:30,top:20,bottom:horizontal?20:90},
+    color:[color||'#2563eb'], tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    grid:{left:horizontal?170:50,right:40,top:16,bottom:horizontal?16:80},
     xAxis: horizontal?{type:'value',splitLine:{lineStyle:{color:'#eef2f7'}}}
       :{type:'category',data:names,axisLabel:{interval:0,rotate:35,fontSize:11,color:'#6b7688'}},
     yAxis: horizontal?{type:'category',data:names.slice().reverse(),axisLabel:{fontSize:12,color:'#374151'}}
@@ -167,73 +191,72 @@ function bar(el, items, horizontal, color){
   });
   window.addEventListener('resize',()=>c.resize());
 }
-function pie(el, items, rose){
-  const c = echarts.init(document.getElementById(el));
+function pie(id, items, rose){
+  if(!el(id) || !items || !items.length) return;
+  const c = echarts.init(el(id));
   c.setOption({
-    color:PALETTE,
-    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    color:PALETTE, tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
     legend:{bottom:0,textStyle:{color:'#6b7688',fontSize:12}},
     series:[{type:'pie',radius:rose?['35%','65%']:['40%','68%'],center:['50%','45%'],
-      roseType:rose?'radius':false,
-      data:items.map(x=>({name:x.name,value:x.value})),
+      roseType:rose?'radius':false,data:items.map(x=>({name:x.name,value:x.value})),
       label:{formatter:'{b}\n{d}%',fontSize:12,color:'#374151'},
       itemStyle:{borderRadius:6,borderColor:'#fff',borderWidth:2}}]
   });
   window.addEventListener('resize',()=>c.resize());
 }
-function trend(el, items){
-  const c = echarts.init(document.getElementById(el));
-  c.setOption({
-    color:['#2563eb'],
-    tooltip:{trigger:'axis'},
+function trend(id, items){
+  if(!el(id) || !items || !items.length) return;
+  const c = echarts.init(el(id));
+  c.setOption({color:['#2563eb'],tooltip:{trigger:'axis'},
     grid:{left:50,right:30,top:30,bottom:50},
-    xAxis:{type:'category',data:items.map(x=>x.month),boundaryGap:false,
-      axisLabel:{color:'#6b7688'}},
+    xAxis:{type:'category',data:items.map(x=>x.month),boundaryGap:false,axisLabel:{color:'#6b7688'}},
     yAxis:{type:'value',splitLine:{lineStyle:{color:'#eef2f7'}}},
-    series:[{type:'line',data:items.map(x=>x.count),smooth:true,symbol:'circle',symbolSize:8,
-      lineStyle:{width:3},
-      areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,
-        [{offset:0,color:'rgba(37,99,235,.25)'},{offset:1,color:'rgba(37,99,235,.02)'}])},
+    series:[{type:'line',data:items.map(x=>x.count),smooth:true,symbol:'circle',symbolSize:8,lineStyle:{width:3},
+      areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(37,99,235,.25)'},{offset:1,color:'rgba(37,99,235,.02)'}])},
       label:{show:true,position:'top',color:'#6b7688'}}]
   });
   window.addEventListener('resize',()=>c.resize());
 }
-const P = DATA.products;
 bar('c_industry', P.byIndustry, true, '#2563eb');
 bar('c_provider', P.byProvider, true, '#0ea5e9');
 pie('c_subject', P.bySubject, false);
+pie('c_type', P.byType, false);
 pie('c_pricing', P.byPricing, true);
 trend('c_trend', P.publishTrend);
-pie('c_spacetype', DATA.spaces.byType, false);
-bar('c_sceneindustry', DATA.scenes.byIndustry, true, '#10b981');
+pie('c_spacetype', DATA.spaces && DATA.spaces.byType, false);
+bar('c_sceneindustry', DATA.scenes && DATA.scenes.byIndustry, true, '#10b981');
 </script>
 </body>
 </html>"""
 
 
 def render_html(analysis: dict, title: str, echarts_js: str) -> str:
-    ov = analysis["overview"]
-    p = analysis["products"]
+    ov = analysis.get("overview") or {}
+    p = analysis.get("products") or {}
+    secs = analysis.get("sections") or []
     badge = {"免费": "b-free", "付费": "b-paid", "面议": "b-nego"}
-    kpis = [
-        {"label": "数据产品", "value": ov["productTotal"]},
-        {"label": "数据空间", "value": ov["spaceTotal"]},
-        {"label": "应用场景", "value": ov["sceneTotal"]},
-        {"label": "数据需求", "value": ov["demandTotal"]},
-        {"label": "供方主体", "value": ov["providerCount"]},
-        {"label": "覆盖行业", "value": ov["industryCount"]},
-        {"label": "累计访问量", "value": f"{ov['totalVisits']:,}"},
-        {"label": "平均访问/产品", "value": p["avgVisits"]},
-    ]
-    top_products = [dict(x, badge=badge.get(x["pricing"], "b-nego"))
-                    for x in p["topByVisits"]]
+    kpis = []
+    if ov:
+        kpis = [
+            {"label": "数据产品", "value": ov.get("productTotal", 0)},
+            {"label": "数据空间", "value": ov.get("spaceTotal", 0)},
+            {"label": "应用场景", "value": ov.get("sceneTotal", 0)},
+            {"label": "数据需求", "value": ov.get("demandTotal", 0)},
+            {"label": "供方主体", "value": ov.get("providerCount", 0)},
+            {"label": "覆盖行业", "value": ov.get("industryCount", 0)},
+            {"label": "累计访问量", "value": f"{ov.get('totalVisits', 0):,}"},
+            {"label": "平均访问/产品", "value": p.get("avgVisits", 0)},
+        ]
+    top_products = [dict(x, badge=badge.get(x.get("pricing"), "b-nego"))
+                    for x in (p.get("topByVisits") or [])]
     ctx = {
-        "title": title, "generatedAt": analysis["generatedAt"],
-        "kpis": kpis, "insights": analysis["insights"],
+        "title": title, "generatedAt": analysis.get("generatedAt", ""),
+        "kpis": kpis, "insights": analysis.get("insights") or [],
         "top_products": top_products,
-        "spaces": analysis["spaces"]["topByProducts"],
-        "top_scenes": analysis["scenes"]["topByVisits"],
-        "demands": analysis["demands"][:10],
+        "spaces": (analysis.get("spaces") or {}).get("topByProducts") or [],
+        "top_scenes": (analysis.get("scenes") or {}).get("topByVisits") or [],
+        "demands": (analysis.get("demands") or [])[:10],
+        "secs": set(secs),
         "echarts_js": echarts_js,
         "data_json": json.dumps(analysis, ensure_ascii=False),
     }
