@@ -3,6 +3,8 @@
 针对 [www.idatafield.com](https://www.idatafield.com/)（星罗数场·可信数据流通平台）的 **MCP 数据分析服务 + 智能体技能**。
 封装平台公开门户数据与登录态个人数据，内置运营分析报告生成（离线 HTML 交互图表 + Excel），可安装到 Codex、Claude Code、Cursor、Claude Desktop 等支持 MCP 的智能体工具，也可托管部署到 ModelScope MCP 广场。
 
+> 已托管至 ModelScope MCP 广场：https://www.modelscope.cn/mcp/servers/welooky/idatafield-mcp
+
 ## 服务配置（MCP Server Config）
 
 STDIO 类型，使用 PyPI 包 `idatafield-mcp`，通过 `uvx` 运行。**默认不配置凭据，仅使用公开数据**（公开产品/空间/场景/需求检索 + 运营分析报告）：
