@@ -110,7 +110,23 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
     <h2>供方竞争与热门产品</h2>
     <div class="desc">按访问量识别头部供方与需求热度</div>
     <div id="c_provider" class="chart tall"></div>
-    <table style="margin-top:18px"><thead><tr><th>#</th><th>产品名称</th><th>供方</th><th>行业</th><th>定价</th><th style="text-align:right">访问量</th></tr></thead>
+    {% if concentration %}
+    <div class="note" style="margin-top:12px">
+      供方集中度：产品 CR3 <b>{{ concentration.cr3Products }}%</b>、CR5 <b>{{ concentration.cr5Products }}%</b>；
+      访问 CR3 <b>{{ concentration.cr3Visits }}%</b>、CR5 <b>{{ concentration.cr5Visits }}%</b>；
+      HHI <b>{{ concentration.hhiProducts }}</b>（0-10000，越高越集中）。
+    </div>
+    {% endif %}
+    {% if provider_rows %}
+    <h3 style="font-size:14px;margin:18px 0 8px">头部供方明细</h3>
+    <table><thead><tr><th>#</th><th>供方</th><th style="text-align:right">产品数</th><th style="text-align:right">累计访问</th><th style="text-align:right">平均访问</th><th>主行业</th><th>定价结构</th></tr></thead>
+    <tbody>{% for s in provider_rows %}<tr>
+      <td><span class="rank">{{ loop.index }}</span></td>
+      <td>{{ s.name }}</td><td class="num">{{ s.products }}</td><td class="num">{{ s.visits }}</td>
+      <td class="num">{{ s.avgVisits }}</td><td>{{ s.topIndustry }}</td><td>{{ s.pricingText }}</td></tr>{% endfor %}</tbody></table>
+    {% endif %}
+    <h3 style="font-size:14px;margin:20px 0 8px">热门数据产品</h3>
+    <table><thead><tr><th>#</th><th>产品名称</th><th>供方</th><th>行业</th><th>定价</th><th style="text-align:right">访问量</th></tr></thead>
     <tbody>{% for p in top_products %}<tr>
       <td><span class="rank">{{ loop.index }}</span></td>
       <td>{{ p.name }}</td><td>{{ p.provider }}</td><td>{{ p.industry }}</td>
@@ -249,10 +265,19 @@ def render_html(analysis: dict, title: str, echarts_js: str) -> str:
         ]
     top_products = [dict(x, badge=badge.get(x.get("pricing"), "b-nego"))
                     for x in (p.get("topByVisits") or [])]
+    def _pricing_text(d):
+        d = d or {}
+        parts = [f"{k}{v}" for k, v in d.items() if v]
+        return " / ".join(parts) or "-"
+    provider_rows = [dict(x, pricingText=_pricing_text(x.get("pricing")))
+                     for x in (p.get("providerStats") or [])]
+    concentration = p.get("concentration") or {}
     ctx = {
         "title": title, "generatedAt": analysis.get("generatedAt", ""),
         "kpis": kpis, "insights": analysis.get("insights") or [],
         "top_products": top_products,
+        "provider_rows": provider_rows,
+        "concentration": concentration,
         "spaces": (analysis.get("spaces") or {}).get("topByProducts") or [],
         "top_scenes": (analysis.get("scenes") or {}).get("topByVisits") or [],
         "demands": (analysis.get("demands") or [])[:10],

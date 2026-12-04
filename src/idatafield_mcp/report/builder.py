@@ -56,6 +56,17 @@ def build_excel_report(analysis: dict, out_path: str | Path) -> Path:
     if "providers" in secs:
         sheets["供方分布"] = pd.DataFrame(p.get("byProvider") or [])
         sheets["热门产品TOP"] = pd.DataFrame(p.get("topByVisits") or [])
+        stats = p.get("providerStats") or []
+        if stats:
+            sheets["供方明细"] = pd.DataFrame([{
+                "供方": x["name"], "产品数": x["products"], "累计访问": x["visits"],
+                "平均访问": x["avgVisits"], "主行业": x["topIndustry"],
+                "定价结构": " / ".join(f"{k}{v}" for k, v in (x.get("pricing") or {}).items() if v),
+            } for x in stats])
+        conc = p.get("concentration") or {}
+        if conc:
+            sheets["供方集中度"] = pd.DataFrame(
+                [{"指标": k, "数值": v} for k, v in conc.items()])
     if "pricing" in secs:
         sheets["定价模式分布"] = pd.DataFrame(p.get("byPricing") or [])
     if "trend" in secs:

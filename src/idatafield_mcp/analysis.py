@@ -130,6 +130,35 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
     provider_dist = dist("provider", top_n)
     type_dist = dist("type")
 
+    # 供方竞争：明细 + 集中度
+    provider_stats = []
+    if not df.empty:
+        for pname, g in df.groupby("provider"):
+            mode_ind = g["industry"].mode()
+            provider_stats.append({
+                "name": pname,
+                "products": int(len(g)),
+                "visits": int(g["visits"].sum()),
+                "avgVisits": round(float(g["visits"].mean()), 1),
+                "topIndustry": str(mode_ind.iat[0]) if not mode_ind.empty else "",
+                "pricing": {k: int(v) for k, v in collections.Counter(g["pricing"]).items()},
+            })
+        provider_stats.sort(key=lambda x: (-x["products"], -x["visits"]))
+        by_prod = sorted([x["products"] for x in provider_stats], reverse=True)
+        by_vis = sorted([x["visits"] for x in provider_stats], reverse=True)
+        tp_total = len(df)
+        tv_total = total_visits or 1
+        concentration = {
+            "cr3Products": round(sum(by_prod[:3]) / tp_total * 100, 1),
+            "cr5Products": round(sum(by_prod[:5]) / tp_total * 100, 1),
+            "cr3Visits": round(sum(by_vis[:3]) / tv_total * 100, 1),
+            "cr5Visits": round(sum(by_vis[:5]) / tv_total * 100, 1),
+            "hhiProducts": round(sum((x / tp_total * 100) ** 2 for x in by_prod)),
+            "providerCount": len(provider_stats),
+        }
+    else:
+        concentration = {}
+
     analysis = {
         "generatedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "overview": {
@@ -154,6 +183,8 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
             "publishTrend": trend,
             "topByVisits": top_products,
             "topProvidersByVisits": top_providers_visit,
+            "providerStats": provider_stats[:top_n],
+            "concentration": concentration,
             "avgVisits": round(total_visits / len(products_raw), 1) if products_raw else 0,
         },
         "spaces": {
@@ -185,7 +216,8 @@ def _prune_sections(a: dict) -> dict:
         for k in ("byIndustry", "bySubject", "byType"):
             p[k] = prod[k]
     if "providers" in secs:
-        for k in ("byProvider", "topProvidersByVisits", "topByVisits"):
+        for k in ("byProvider", "topProvidersByVisits", "topByVisits",
+                  "providerStats", "concentration"):
             p[k] = prod[k]
     if "pricing" in secs:
         p["byPricing"] = prod["byPricing"]
@@ -228,6 +260,10 @@ def _build_insights(a: dict) -> list:
     if p["publishTrend"]:
         peak = max(p["publishTrend"], key=lambda x: x["count"])
         ins.append(f"上架高峰出现在 {peak['month']}（{peak['count']} 个），反映平台集中上线/运营推广节点。")
+    if p.get("concentration"):
+        c = p["concentration"]
+        ins.append(f"供方集中度：产品 CR3 {c.get('cr3Products',0)}%、CR5 {c.get('cr5Products',0)}%；"
+                   f"访问 CR3 {c.get('cr3Visits',0)}%；HHI {c.get('hhiProducts',0)}（越高越集中）。")
     if p["topByVisits"]:
         hot = p["topByVisits"][0]
         ins.append(f"访问量最高产品为「{hot['name']}」（{hot['visits']} 次），"

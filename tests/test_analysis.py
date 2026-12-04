@@ -45,3 +45,12 @@ def test_analysis_spaces(patched):
     assert a["spaces"]["totalProducts"] == 38
     assert a["spaces"]["totalMembers"] == 13
     assert a["spaces"]["topByProducts"][0]["name"] == "卫生空间"
+
+
+def test_analysis_provider_concentration(patched):
+    a = analysis.build_operations_analysis(client=None)
+    c = a["products"]["concentration"]
+    assert c["cr3Products"] == 100.0
+    assert c["providerCount"] == 2
+    assert len(a["products"]["providerStats"]) == 2
+    assert a["products"]["providerStats"][0]["name"] == "甲医院"
