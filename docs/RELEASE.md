@@ -1,4 +1,4 @@
-# idatafield-mcp 发布与部署流程（v0.4.0 固化）
+# idatafield-mcp 发布与部署流程（v0.5.0 固化）
 
 > 默认流程：版本升级 → 测试 → 构建校验 → 发布 PyPI → 验证 uvx → 推送 GitHub → 更新 ModelScope 托管 → 线上冒烟。
 > 除非用户明确要求不同做法，否则按本清单执行。
@@ -98,6 +98,7 @@ uv run python scripts/smoke_hosted.py
 - 工具数 = **24**
 - 新工具存在：`configure_credentials` / `logout` / `analyze_personal` / `generate_personal_report`
 - `analyze_operations(sections="providers,pricing")` 仅返回对应维度
+- `signals` 非空（v0.5.0+，含 conversion/providers/pricing/publishing/spaces/demand 等）
 - `concentration` 非空（v0.4.0+）
 - `search_products` 总数约 372
 

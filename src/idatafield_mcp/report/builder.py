@@ -79,6 +79,20 @@ def build_excel_report(analysis: dict, out_path: str | Path) -> Path:
         sheets["热门场景TOP"] = pd.DataFrame((analysis.get("scenes") or {}).get("topByVisits") or [])
     if "demands" in secs:
         sheets["数据需求"] = pd.DataFrame(analysis.get("demands") or [])
+    sig = analysis.get("signals") or {}
+    if sig:
+        label_map = {
+            "conversion": "流量转化", "industry": "行业供给", "providers": "供方集中度",
+            "pricing": "定价结构", "publishing": "上架节奏", "spaces": "空间生态",
+            "demand": "需求侧", "hotProducts": "热门产品",
+        }
+        rows = []
+        for group, vals in sig.items():
+            for k, v in vals.items():
+                if isinstance(v, dict):
+                    v = json.dumps(v, ensure_ascii=False)
+                rows.append({"维度": label_map.get(group, group), "指标": k, "数值": v})
+        sheets["运营信号"] = pd.DataFrame(rows)
     if analysis.get("insights"):
         sheets["运营洞察"] = pd.DataFrame({"洞察": analysis["insights"]})
     if not sheets:

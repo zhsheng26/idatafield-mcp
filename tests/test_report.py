@@ -30,6 +30,7 @@ def test_excel_report(ana, tmp_path):
     p = build_excel_report(ana, tmp_path / "r.xlsx")
     assert p.exists()
     wb = load_workbook(p)
-    for name in ["运营概览", "行业分布", "定价模式分布", "上架趋势", "数据空间", "运营洞察"]:
+    for name in ["运营概览", "行业分布", "定价模式分布", "上架趋势", "数据空间",
+                 "运营信号", "运营洞察"]:
         assert name in wb.sheetnames
     assert wb["上架趋势"]._charts  # 含原生图表

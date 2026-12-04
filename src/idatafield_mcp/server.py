@@ -282,7 +282,7 @@ def generate_operations_report(output_dir: str = "", format: str = "both",
                                top_n: int = 10, sections: str = "") -> dict:
     """生成运营分析报告（可按维度选择）。format: html/excel/both；
     sections 为逗号分隔的维度（overview,supply,providers,pricing,trend,spaces,scenes,demands），
-    留空=全部。返回生成文件的绝对路径与核心洞察。"""
+    留空=全部。返回生成文件的绝对路径、核心洞察与结构化信号（signals）。"""
     try:
         a = analysis.build_operations_analysis(_client, top_n=top_n, sections=sections)
         d = _report_dir(output_dir)
@@ -296,6 +296,7 @@ def generate_operations_report(output_dir: str = "", format: str = "both",
             result["files"].append(str(p.resolve()))
         result["overview"] = a["overview"]
         result["insights"] = a["insights"]
+        result["signals"] = a.get("signals") or {}
         return result
     except Exception as e:
         return _err(e)

@@ -112,9 +112,16 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
     sdf = pd.DataFrame(space_rows)
     space_by_type = _counter_to_list(collections.Counter(sdf["type"])) if not sdf.empty else []
     top_spaces = []
+    space_count = int(len(sdf))
+    zero_trade_count = int((sdf["trades"] == 0).sum()) if not sdf.empty else 0
+    empty_product_count = int((sdf["products"] == 0).sum()) if not sdf.empty else 0
+    top_by_trades = {}
     if not sdf.empty:
         ts = sdf.sort_values("products", ascending=False).head(top_n)
         top_spaces = ts.to_dict("records")
+        t = sdf.sort_values("trades", ascending=False).iloc[0]
+        top_by_trades = {"name": t["name"], "trades": int(t["trades"]),
+                         "members": int(t["members"])}
 
     # 场景分析
     scene_by_industry = _counter_to_list(
@@ -192,6 +199,10 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
             "topByProducts": top_spaces,
             "totalProducts": int(sdf["products"].sum()) if not sdf.empty else 0,
             "totalMembers": int(sdf["members"].sum()) if not sdf.empty else 0,
+            "spaceCount": space_count,
+            "zeroTradeCount": zero_trade_count,
+            "emptyProductCount": empty_product_count,
+            "topByTrades": top_by_trades,
         },
         "scenes": {
             "byIndustry": scene_by_industry,
@@ -200,6 +211,7 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
         "demands": demands,
     }
     analysis["insights"] = _build_insights(analysis)
+    analysis["signals"] = _build_signals(analysis)
     analysis["sections"] = normalize_sections(sections)
     return _prune_sections(analysis)
 
@@ -207,7 +219,9 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
 def _prune_sections(a: dict) -> dict:
     """按选定维度裁剪分析结果；overview 始终保留。"""
     secs = a["sections"]
-    out = {"generatedAt": a["generatedAt"], "sections": secs, "insights": a["insights"]}
+    keep = set(secs)
+    out = {"generatedAt": a["generatedAt"], "sections": secs, "insights": a["insights"],
+           "signals": _filter_signals(a.get("signals") or {}, keep)}
     if "overview" in secs:
         out["overview"] = a["overview"]
     p = {}
@@ -276,3 +290,121 @@ def _build_insights(a: dict) -> list:
         ins.append(f"供需比：{ov['demandTotal']} 条需求对应 {ov['productTotal']} 个产品，"
                    f"需求侧活跃度相对较低，可加强需求发布与供需撮合运营。")
     return ins
+
+
+SIGNAL_SECTIONS = {
+    "conversion": "overview",
+    "industry": "supply",
+    "providers": "providers",
+    "pricing": "pricing",
+    "publishing": "trend",
+    "spaces": "spaces",
+    "demand": "demands",
+    "hotProducts": "providers",
+}
+
+
+def _filter_signals(signals: dict, keep: set) -> dict:
+    """只保留所选维度对应的信号组。"""
+    return {k: v for k, v in (signals or {}).items()
+            if SIGNAL_SECTIONS.get(k) == "overview" or SIGNAL_SECTIONS.get(k) in keep}
+
+
+def _build_signals(a: dict) -> dict:
+    """输出结构化事实指标（不含判断与文案），供上层组织风险与建议。"""
+    ov = a["overview"]
+    p = a["products"]
+    total = ov.get("productTotal") or 0
+    visits = ov.get("totalVisits") or 0
+    uses = ov.get("totalUses") or 0
+    signals = {}
+
+    signals["conversion"] = {
+        "visits": visits,
+        "uses": uses,
+        "rate": round(uses / visits, 4) if visits else 0.0,
+        "avgVisitsPerProduct": p.get("avgVisits", 0),
+    }
+
+    if p.get("byIndustry"):
+        top = p["byIndustry"][0]
+        signals["industry"] = {
+            "topIndustry": top.get("name"),
+            "topCount": top.get("value"),
+            "topShare": round(top.get("value", 0) / total, 4) if total else 0.0,
+            "top3Share": round(sum(x.get("value", 0) for x in p["byIndustry"][:3]) / total, 4)
+            if total else 0.0,
+            "industryCount": ov.get("industryCount", 0),
+        }
+
+    c = p.get("concentration") or {}
+    if c:
+        signals["providers"] = {
+            "cr3Products": c.get("cr3Products"),
+            "cr5Products": c.get("cr5Products"),
+            "cr3Visits": c.get("cr3Visits"),
+            "cr5Visits": c.get("cr5Visits"),
+            "hhiProducts": c.get("hhiProducts"),
+            "providerCount": c.get("providerCount"),
+        }
+
+    if p.get("byPricing"):
+        pm = {x["name"]: x["value"] for x in p["byPricing"]}
+        paid, nego, free = pm.get("付费", 0), pm.get("面议", 0), pm.get("免费", 0)
+        signals["pricing"] = {
+            "paid": paid, "nego": nego, "free": free,
+            "paidShare": round(paid / total, 4) if total else 0.0,
+            "freeShare": round(free / total, 4) if total else 0.0,
+        }
+
+    trend = p.get("publishTrend") or []
+    if trend:
+        trend_total = sum(x["count"] for x in trend)
+        peak = max(trend, key=lambda x: x["count"])
+        months = sorted(x["month"] for x in trend if x.get("month"))
+        start = datetime.strptime(months[0], "%Y-%m")
+        end = datetime.strptime(months[-1], "%Y-%m")
+        span = (end.year - start.year) * 12 + (end.month - start.month) + 1
+        rest_months = max(span - 1, 1)
+        signals["publishing"] = {
+            "peakMonth": peak["month"],
+            "peakCount": peak["count"],
+            "peakShare": round(peak["count"] / trend_total, 4) if trend_total else 0.0,
+            "monthSpan": span,
+            "restMonthlyAvg": round((trend_total - peak["count"]) / rest_months, 1),
+        }
+
+    sp = a.get("spaces") or {}
+    if sp.get("spaceCount"):
+        zero = int(sp.get("zeroTradeCount") or 0)
+        signals["spaces"] = {
+            "total": int(sp["spaceCount"]),
+            "zeroTradeCount": zero,
+            "emptyProductCount": int(sp.get("emptyProductCount") or 0),
+            "zeroTradeShare": round(zero / int(sp["spaceCount"]), 4),
+            "topByTrades": sp.get("topByTrades") or {},
+            "totalProducts": sp.get("totalProducts", 0),
+            "totalMembers": sp.get("totalMembers", 0),
+        }
+
+    demand_n = ov.get("demandTotal") or 0
+    demands = a.get("demands") or []
+    signals["demand"] = {
+        "total": demand_n,
+        "productTotal": total,
+        "productsPerDemand": round(total / demand_n, 1) if demand_n else None,
+        "invalidCount": sum(1 for d in demands
+                            if len(str(d.get("name") or "").strip()) <= 2),
+        "sampleLimited": demand_n < 10,
+    }
+
+    tops = p.get("topByVisits") or []
+    if tops:
+        health = [x for x in tops if str(x.get("industry") or "").startswith("卫生")]
+        signals["hotProducts"] = {
+            "topN": len(tops),
+            "healthCount": len(health),
+            "topProduct": {"name": tops[0].get("name"), "visits": tops[0].get("visits")},
+        }
+
+    return signals

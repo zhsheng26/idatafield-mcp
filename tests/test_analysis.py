@@ -47,6 +47,29 @@ def test_analysis_spaces(patched):
     assert a["spaces"]["topByProducts"][0]["name"] == "卫生空间"
 
 
+def test_analysis_signals(patched):
+    a = analysis.build_operations_analysis(client=None)
+    sig = a["signals"]
+    assert sig["conversion"]["visits"] == 360
+    assert sig["conversion"]["uses"] == 6
+    assert sig["conversion"]["rate"] == pytest.approx(0.0167, abs=1e-4)
+    assert sig["publishing"]["peakMonth"] == "2026-04"
+    assert sig["publishing"]["peakShare"] == pytest.approx(0.6667, abs=1e-4)
+    assert sig["demand"]["productsPerDemand"] == 3.0
+    assert sig["spaces"]["zeroTradeCount"] == 1
+    assert sig["spaces"]["zeroTradeShare"] == 0.5
+    assert sig["providers"]["cr3Products"] == 100.0
+    assert sig["pricing"]["paidShare"] == pytest.approx(0.3333, abs=1e-4)
+    assert sig["hotProducts"]["healthCount"] == 1
+    for group in sig.values():
+        assert isinstance(group, dict) and group
+
+
+def test_analysis_signals_filtered_by_sections(patched):
+    a = analysis.build_operations_analysis(client=None, sections="pricing")
+    assert set(a["signals"]) <= {"conversion", "pricing"}
+
+
 def test_analysis_provider_concentration(patched):
     a = analysis.build_operations_analysis(client=None)
     c = a["products"]["concentration"]

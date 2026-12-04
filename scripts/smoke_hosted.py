@@ -25,6 +25,10 @@ async def main():
             d = json.loads(a.content[0].text)
             print("sections:", d.get("sections"))
             print("concentration:", d.get("products", {}).get("concentration"))
+            sig = d.get("signals") or {}
+            print("signals keys:", list(sig.keys()))
+            print("conversion:", sig.get("conversion"))
+            assert "conversion" in sig, "signals missing conversion (not v0.5.0)"
             s = await session.call_tool("search_products", {"page_size": 1})
             sd = json.loads(s.content[0].text)
             print("search_products total:", sd.get("total"))
