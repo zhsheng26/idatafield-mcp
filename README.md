@@ -5,7 +5,7 @@
 
 ## 服务配置（MCP Server Config）
 
-STDIO 类型，使用 PyPI 包 `idatafield-mcp`，通过 `uvx` 运行（无需凭据即可使用全部公开数据分析与运营报告能力）：
+STDIO 类型，使用 PyPI 包 `idatafield-mcp`，通过 `uvx` 运行。**默认不配置凭据，仅使用公开数据**（公开产品/空间/场景/需求检索 + 运营分析报告）：
 
 ```json
 {
@@ -18,7 +18,47 @@ STDIO 类型，使用 PyPI 包 `idatafield-mcp`，通过 `uvx` 运行（无需�
 }
 ```
 
-> 个人订单/用量/交易等登录态数据需在自托管时通过 `env` 注入账号密码，见下文「个人数据（需登录）」。
+如需**个人数据**（订单/用量/交易/账户），在 `env` 中任选一种配置即可自动启用（未配置则个人数据工具返回配置指引，公开分析不受影响）：
+
+```json
+{
+  "mcpServers": {
+    "idatafield": {
+      "command": "uvx",
+      "args": ["idatafield-mcp@latest"],
+      "env": {
+        "IDATAFIELD_TOKEN": "你的 access token（与账号密码二选一）"
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "mcpServers": {
+    "idatafield": {
+      "command": "uvx",
+      "args": ["idatafield-mcp@latest"],
+      "env": {
+        "IDATAFIELD_USERNAME": "登录手机号/用户名",
+        "IDATAFIELD_PASSWORD": "登录密码"
+      }
+    }
+  }
+}
+```
+
+### 认证与能力模式
+
+| 配置 | 模式 | 可用能力 |
+|---|---|---|
+| 均不配置 | `public` | 全部公开数据工具 + 运营分析报告 |
+| `IDATAFIELD_TOKEN` | `authenticated` | 公开数据 + 个人数据（直接使用 token） |
+| `IDATAFIELD_USERNAME` + `IDATAFIELD_PASSWORD` | `authenticated` | 公开数据 + 个人数据（自动登录、token 缓存、过期重登） |
+
+优先级：`IDATAFIELD_TOKEN` > `IDATAFIELD_USERNAME/PASSWORD` > 仅公开数据。
+连接后可调用 `get_connection_status` 查看当前模式、认证来源与 token 过期时间。
 
 ## 功能特性
 
@@ -58,31 +98,21 @@ cd idatafield-mcp && uv sync && uv run idatafield-mcp
 
 ## 个人数据（需登录）
 
-平台登录走 Keycloak SSO，本服务支持**账号密码自动登录 + token 缓存 + 过期自动重登**。
-在自托管环境下设置环境变量后重启服务：
+平台登录走 Keycloak SSO，支持**两种凭据方式**（任选其一）：
 
 | 变量 | 说明 |
 |---|---|
-| `IDATAFIELD_USERNAME` | 平台登录手机号/用户名 |
+| `IDATAFIELD_TOKEN` | 直接注入 access token（最简单，失效需更新） |
+| `IDATAFIELD_USERNAME` | 平台登录手机号/用户名（与 PASSWORD 配套，自动登录） |
 | `IDATAFIELD_PASSWORD` | 登录密码 |
 | `IDATAFIELD_CACHE_DIR` | 可选，token 缓存目录（默认 `~/.idatafield-mcp`） |
 
-```json
-{
-  "mcpServers": {
-    "idatafield": {
-      "command": "uvx",
-      "args": ["idatafield-mcp@latest"],
-      "env": {
-        "IDATAFIELD_USERNAME": "你的手机号",
-        "IDATAFIELD_PASSWORD": "你的密码"
-      }
-    }
-  }
-}
-```
+- 配置 `TOKEN`：直接使用，无需登录流程；token 过期且存在账号密码时会自动回退登录。
+- 配置 `USERNAME+PASSWORD`：首次连接自动登录，token 缓存到本地，过期自动重登。
+- 两种都配置时，`TOKEN` 优先。
+- 获取 token：浏览器登录 www.idatafield.com 后，开发者工具 → Application → Session Storage → 键 `IDATA-token` 的值。
 
-> 托管部署（如 ModelScope）场景下不建议写入个人凭据；公开数据分析与运营报告无需登录即可使用。
+> 托管部署（如 ModelScope MCP 广场）为共享实例，**不要**写入个人凭据，保持公开数据模式；需要个人数据时请按上面的 `env` 自托管。
 
 ## 各智能体接入
 

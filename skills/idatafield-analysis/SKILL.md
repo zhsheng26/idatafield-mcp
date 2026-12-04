@@ -9,10 +9,13 @@ description: 分析星罗数场可信数据流通平台(www.idatafield.com)的�
 
 ## 前置条件
 - 已接入 `idatafield` MCP 服务器（见项目 README 的各宿主配置）。
-- 公开数据分析无需登录；**个人数据**需用户配置环境变量 `IDATAFIELD_USERNAME` / `IDATAFIELD_PASSWORD` 后重启 MCP。若个人数据工具返回"未配置账户凭据/需登录"，提示用户配置，不要反复重试。
+- **先调用 `get_connection_status` 判断当前模式**：
+  - `public`：仅公开数据可用；个人数据工具会返回配置指引。需要个人数据时，提示用户配置 `IDATAFIELD_TOKEN` 或 `IDATAFIELD_USERNAME`/`IDATAFIELD_PASSWORD` 后重启 MCP，不要反复重试。
+  - `authenticated`：公开 + 个人数据均可用；`authSource` 表明来源（token/password/cached_token），`tokenExpiresAt` 为过期时间。
 
 ## 工具速查
 **公开数据**：`search_products`(产品检索,支持行业/供方/定价/主体/地域/时间/排序)、`get_product_detail`、`list_data_spaces`(空间+分类统计)、`list_demands`/`get_demand_detail`、`list_scenes`、`list_resources`、`global_search`(混合搜索+各类总数)、`list_news`。
+**连接状态**：`get_connection_status`(public/authenticated、认证来源、token 过期时间，不发起网络请求)。
 **个人数据(需登录)**：`get_my_profile`、`list_my_orders`(flag=0买方/1卖方)、`get_transaction_summary`(本月/上月订单额/分成额/订单数)、`get_usage_details`、`get_account_summary`、`list_my_spaces`、`get_my_messages`。
 **分析报告**：`analyze_operations`(全量运营指标+自动洞察)、`generate_operations_report`(生成 HTML/Excel 报告,format=html/excel/both)、`export_data`(导出 products/spaces/scenes/demands 为 csv/xlsx)。
 

@@ -1,14 +1,13 @@
-"""Keycloak SSO 账号密码登录与 token 管理。
+"""Keycloak SSO 认证与 token 管理，支持三种模式：
 
-流程（逆向自前端）：
-1. GET /serviceNode/idp/login?isRegister=0 -> 401 + Location(Keycloak auth URL)
-2. 补全 redirect_uri 后 GET auth URL -> 登录页 HTML
-3. 解析 kc-form-login 表单 action，POST username/password/phoneActivated=2
-4. 302 重定向携带 code
-5. GET /auth/getToken?code= (indexUrl=redirect) -> 响应头 access_token
+1. IDATAFIELD_TOKEN 直连：直接注入已获取的 access token（无需账号密码）。
+2. IDATAFIELD_USERNAME + IDATAFIELD_PASSWORD：账号密码自动登录（token 缓存、过期重登）。
+3. 两者都未配置：仅公开数据模式（个人数据工具返回清晰的配置指引，不报错崩溃）。
 
-凭据来自环境变量 IDATAFIELD_USERNAME / IDATAFIELD_PASSWORD。
-token 缓存到本地文件，过期自动用凭据重新登录。
+优先级：显式 token > 本地缓存 token > 账号密码登录。
+登录流程（逆向自前端）：
+  GET /serviceNode/idp/login -> 401+Location(Keycloak) -> 登录表单 POST
+  -> 302 带 code -> GET /auth/getToken 响应头取 access_token
 """
 from __future__ import annotations
 
@@ -17,6 +16,7 @@ import json
 import os
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -43,7 +43,7 @@ def _cache_path() -> Path:
 
 
 def _jwt_exp(token: str) -> float:
-    """不验签，仅解析 JWT 的 exp 用于过期判断。"""
+    """不验签，仅解析 JWT 的 exp 用于过期判断。非 JWT 返回 0（视为未知）。"""
     try:
         payload = token.split(".")[1]
         payload += "=" * (-len(payload) % 4)
@@ -55,14 +55,57 @@ def _jwt_exp(token: str) -> float:
 
 class AuthManager:
     def __init__(self, username: str | None = None, password: str | None = None,
-                 base_url: str = BASE_URL):
-        self.username = username or os.environ.get("IDATAFIELD_USERNAME", "")
-        self.password = password or os.environ.get("IDATAFIELD_PASSWORD", "")
+                 token: str | None = None, base_url: str = BASE_URL):
+        self.username = username if username is not None else os.environ.get("IDATAFIELD_USERNAME", "")
+        self.password = password if password is not None else os.environ.get("IDATAFIELD_PASSWORD", "")
+        self.token_env = (token if token is not None
+                          else os.environ.get("IDATAFIELD_TOKEN", "")).strip()
         self.base_url = base_url.rstrip("/")
         self._client_headers: dict | None = None
         self._token: str | None = None
-        self._exp: float = 0.0
+        self._exp: float = _jwt_exp(self.token_env) if self.token_env else 0.0
+        self._loaded_from_cache = False
         self._load_cache()
+
+    # ---- 能力状态 ----
+    @property
+    def has_password_credentials(self) -> bool:
+        return bool(self.username and self.password)
+
+    @property
+    def has_token(self) -> bool:
+        return bool(self.token_env or self._token)
+
+    @property
+    def is_configured(self) -> bool:
+        """是否配置了个人数据所需凭据（token 或账号密码）。"""
+        return bool(self.token_env or self.has_password_credentials or self._token)
+
+    @property
+    def auth_source(self) -> str:
+        if self.token_env:
+            return "token"
+        if self.has_password_credentials:
+            return "password"
+        if self._token:
+            return "cached_token"
+        return "none"
+
+    def status(self) -> dict:
+        exp = self._exp or 0
+        return {
+            "mode": "authenticated" if self.is_configured else "public",
+            "authSource": self.auth_source,
+            "username": self.username or None,
+            "hasToken": self.has_token,
+            "tokenExpiresAt": (datetime.fromtimestamp(exp).strftime("%Y-%m-%d %H:%M:%S")
+                               if exp else None),
+            "publicDataAvailable": True,
+            "personalDataAvailable": self.is_configured,
+            "hint": ("个人数据工具可用。" if self.is_configured else
+                     "未配置凭据，仅公开数据可用。如需个人数据，请设置 "
+                     "IDATAFIELD_TOKEN 或 IDATAFIELD_USERNAME/IDATAFIELD_PASSWORD。"),
+        }
 
     # ---- 客户端头 ----
     def client_headers(self) -> dict:
@@ -85,11 +128,14 @@ class AuthManager:
 
     # ---- 缓存 ----
     def _load_cache(self):
+        if self.token_env:
+            return  # 显式 token 优先，不读缓存
         try:
             data = json.loads(_cache_path().read_text(encoding="utf-8"))
             if data.get("username") == self.username and data.get("access_token"):
                 self._token = data["access_token"]
                 self._exp = _jwt_exp(self._token)
+                self._loaded_from_cache = True
         except Exception:
             pass
 
@@ -104,10 +150,10 @@ class AuthManager:
 
     # ---- 登录 ----
     def login(self) -> str:
-        if not self.username or not self.password:
+        if not self.has_password_credentials:
             raise AuthError(
-                "未配置账户凭据。请设置环境变量 IDATAFIELD_USERNAME 和 "
-                "IDATAFIELD_PASSWORD（平台登录手机号/用户名与密码）。")
+                "未配置登录凭据。请设置环境变量 IDATAFIELD_TOKEN，或同时设置 "
+                "IDATAFIELD_USERNAME 与 IDATAFIELD_PASSWORD（平台登录手机号/用户名与密码）。")
         ch = self.client_headers()
         with httpx.Client(headers={"User-Agent": _UA}, follow_redirects=False,
                           timeout=30) as c:
@@ -148,21 +194,28 @@ class AuthManager:
                 raise AuthError("授权码换取 token 失败（响应头 access_token 为空）。")
         self._token = token
         self._exp = _jwt_exp(token)
+        self._loaded_from_cache = False
         self._save_cache()
         return token
 
     def get_token(self, force: bool = False) -> str:
         now = time.time()
+        # 1) 显式 token
+        if self.token_env:
+            valid = (self._exp == 0) or (self._exp - 60 > now)
+            if not force and valid:
+                return self.token_env
+            if self.has_password_credentials:
+                return self.login()
+            raise AuthError(
+                "IDATAFIELD_TOKEN 已失效或过期。请更新环境变量 IDATAFIELD_TOKEN，"
+                "或改配 IDATAFIELD_USERNAME/IDATAFIELD_PASSWORD 以自动登录。")
+        # 2) 缓存 token / 3) 账号密码登录
         if not force and self._token and self._exp - 60 > now:
             return self._token
         return self.login()
-
-    @property
-    def has_credentials(self) -> bool:
-        return bool(self.username and self.password)
 
     def auth_headers(self) -> dict:
         h = self.client_headers()
         h["Authorization"] = "Bearer " + self.get_token()
         return h
-

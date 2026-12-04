@@ -19,11 +19,10 @@ DEMAND_RESPONSE = "/serviceNode/demand/response/person/page"
 
 
 def _require_auth(client: ApiClient):
-    if not client.auth.has_credentials:
+    if not client.auth.is_configured:
         raise ApiError(
-            "此工具需要登录态。请设置环境变量 IDATAFIELD_USERNAME 和 "
-            "IDATAFIELD_PASSWORD 后重启 MCP 服务器。")
-
+            "此工具需要登录态。请设置环境变量 IDATAFIELD_TOKEN，或同时设置 "
+            "IDATAFIELD_USERNAME 与 IDATAFIELD_PASSWORD 后重启 MCP 服务器。")
 
 def get_profile(client: ApiClient) -> dict:
     _require_auth(client)
@@ -92,3 +91,5 @@ def my_demand_responses(client: ApiClient, *, page=1, page_size=20) -> dict:
     data = client.post(DEMAND_RESPONSE, {"pageNum": page, "pageSize": page_size},
                        authed=True) or {}
     return {"total": data.get("total", 0), "records": data.get("list") or []}
+
+

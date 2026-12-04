@@ -15,7 +15,9 @@ mcp = FastMCP(
     "idatafield",
     instructions=(
         "星罗数场可信数据流通平台(www.idatafield.com)数据分析工具集。"
-        "公开数据工具无需登录；个人数据工具需配置 IDATAFIELD_USERNAME/PASSWORD。"
+        "公开数据工具无需登录；个人数据工具需配置 IDATAFIELD_TOKEN 或 "
+        "IDATAFIELD_USERNAME/IDATAFIELD_PASSWORD（未配置时个人数据工具返回配置指引，公开分析不受影响）。"
+        "可用 get_connection_status 查看当前连接模式。"
         "analyze_operations 产出运营指标，generate_operations_report 生成美观 HTML/Excel 报告。"
         "所有工具只读。"),
 )
@@ -191,6 +193,13 @@ def get_my_messages() -> dict:
         return account.my_messages(_client)
     except Exception as e:
         return _err(e)
+
+
+@mcp.tool()
+def get_connection_status() -> dict:
+    """查看当前连接模式：authenticated(个人数据+公开数据) 或 public(仅公开数据)。
+    返回认证来源(token/password/none)、token 过期时间及可用能力说明。不发起网络请求。"""
+    return _auth.status()
 
 
 # ---------------- 分析与报告工具 ----------------

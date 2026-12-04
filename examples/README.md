@@ -9,6 +9,6 @@
 | `cursor.mcp.json` | Cursor | `~/.cursor/mcp.json`（全局）或项目 `.cursor/mcp.json` |
 | `claude-desktop.json` | Claude Desktop | `claude_desktop_config.json`（设置→开发者→编辑配置） |
 
-把 `D:\\Develop\\DataFieldAgent` 换成你的实际项目路径；账号密码按需填写（仅公开分析可删除 env 段）。
+把 `D:\\Develop\\DataFieldAgent` 换成你的实际项目路径。凭据按需填写：可用 `IDATAFIELD_TOKEN`（二选一）或 `IDATAFIELD_USERNAME`/`IDATAFIELD_PASSWORD`；仅公开分析可删除 env 段。
 
 技能安装：将 `../skills/idatafield-analysis/` 复制到 `~/.codex/skills/`（Codex）或 `~/.claude/skills/`（Claude Code）。

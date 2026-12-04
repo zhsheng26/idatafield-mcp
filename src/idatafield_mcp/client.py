@@ -67,11 +67,11 @@ class ApiClient:
         msg = data.get("msg") or "未知错误"
         # token 失效 -> 强制重登一次
         if authed and code in (401, 400001) and ("令牌" in msg or "token" in msg.lower()):
-            if _retry > 0 and self.auth.has_credentials:
+            if _retry > 0 and self.auth.has_password_credentials:
                 self.auth.get_token(force=True)
                 return self._request(method, path, json_body=json_body,
                                      params=params, authed=True, _retry=_retry - 1)
-            raise ApiError("登录态失效：" + msg + " 请检查 IDATAFIELD_USERNAME/PASSWORD。", code)
+            raise ApiError("登录态失效：" + msg + " 请检查 IDATAFIELD_TOKEN 或 IDATAFIELD_USERNAME/PASSWORD 配置。", code)
         if code == 500 and _retry > 0:
             time.sleep(0.6)
             return self._request(method, path, json_body=json_body, params=params,
@@ -120,3 +120,5 @@ class ApiClient:
 
     def close(self):
         self._http.close()
+
+

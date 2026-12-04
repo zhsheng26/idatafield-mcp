@@ -62,3 +62,37 @@ def test_login_bad_password(tmp_path, monkeypatch):
     with pytest.raises(AuthError):
         auth.login()
 
+
+
+def test_token_env_mode():
+    tok = _fake_jwt(time.time() + 3600)
+    auth = AuthManager(username="", password="", token=tok)
+    assert auth.is_configured is True
+    assert auth.auth_source == "token"
+    assert auth.get_token() == tok
+    st = auth.status()
+    assert st["mode"] == "authenticated"
+    assert st["personalDataAvailable"] is True
+
+
+def test_token_expired_without_password_raises():
+    tok = _fake_jwt(time.time() - 10)
+    auth = AuthManager(username="", password="", token=tok)
+    with pytest.raises(AuthError):
+        auth.get_token()
+
+
+def test_status_public_mode():
+    auth = AuthManager(username="", password="", token="")
+    st = auth.status()
+    assert st["mode"] == "public"
+    assert st["authSource"] == "none"
+    assert st["personalDataAvailable"] is False
+    assert st["publicDataAvailable"] is True
+
+
+def test_status_password_mode():
+    auth = AuthManager(username="u", password="p", token="")
+    st = auth.status()
+    assert st["mode"] == "authenticated"
+    assert st["authSource"] == "password"
