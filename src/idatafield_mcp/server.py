@@ -1,0 +1,271 @@
+"""FastMCP 服务器：注册公开数据、个人数据、分析报告工具。"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from mcp.server.fastmcp import FastMCP
+
+from . import account, analysis, catalog
+from .client import ApiClient, ApiError
+from .auth import AuthManager
+from .report import build_excel_report, build_html_report
+
+mcp = FastMCP(
+    "idatafield",
+    instructions=(
+        "星罗数场可信数据流通平台(www.idatafield.com)数据分析工具集。"
+        "公开数据工具无需登录；个人数据工具需配置 IDATAFIELD_USERNAME/PASSWORD。"
+        "analyze_operations 产出运营指标，generate_operations_report 生成美观 HTML/Excel 报告。"
+        "所有工具只读。"),
+)
+
+_auth = AuthManager()
+_client = ApiClient(_auth)
+
+
+def _err(e: Exception) -> dict:
+    return {"error": str(e)}
+
+
+def _report_dir(output_dir: str | None) -> Path:
+    return Path(output_dir) if output_dir else Path.cwd() / "reports"
+
+
+# ---------------- 公开数据工具 ----------------
+@mcp.tool()
+def search_products(keyword: str = "", product_type: str = "", industry: str = "",
+                    is_free: str = "", data_subject: str = "", provider: str = "",
+                    region: str = "", start_time: str = "", end_time: str = "",
+                    sort_by: str = "", order: str = "DESC",
+                    page: int = 1, page_size: int = 20) -> dict:
+    """检索平台公开数据产品。product_type: 01数据集/02数据服务; data_subject: 01个人/02企业/03公共;
+    is_free: true免费/false付费/negotiable面议; sort_by: visit访问量/publish上架时间。"""
+    try:
+        return catalog.search_products(
+            _client, keyword=keyword, product_type=product_type, industry=industry,
+            is_free=is_free, data_subject=data_subject, provider=provider, region=region,
+            start_time=start_time, end_time=end_time, sort_by=sort_by, order=order,
+            page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def get_product_detail(product_id: str) -> dict:
+    """获取数据产品详情（含定价 measures、供方、所属空间、完整描述）。product_id 为产品 productId。"""
+    try:
+        return catalog.get_product_detail(_client, product_id)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def list_data_spaces(keyword: str = "", space_type: str = "",
+                     page: int = 1, page_size: int = 20) -> dict:
+    """列出数据空间及分类统计。space_type: 1企业/2行业/3城市/4个人/5跨境。返回含成员数/产品数/交易数。"""
+    try:
+        return catalog.list_spaces(_client, keyword=keyword, space_type=space_type,
+                                   page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def list_demands(keyword: str = "", page: int = 1, page_size: int = 20) -> dict:
+    """列出数据需求大厅的需求（含行业、地区、预算、应用场景）。"""
+    try:
+        return catalog.list_demands(_client, keyword=keyword, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def get_demand_detail(demand_id: str) -> dict:
+    """获取数据需求详情。"""
+    try:
+        return catalog.get_demand_detail(_client, demand_id)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def list_scenes(space_id: str = "", page: int = 1, page_size: int = 20) -> dict:
+    """列出应用场景（含行业、所属空间、访问量）。可按 space_id 过滤。"""
+    try:
+        return catalog.list_scenes(_client, space_id=space_id, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def list_resources(keyword: str = "", page: int = 1, page_size: int = 20) -> dict:
+    """列出公开数据资源。"""
+    try:
+        return catalog.list_resources(_client, keyword=keyword, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def global_search(keyword: str = "", page: int = 1, page_size: int = 20) -> dict:
+    """全局搜索（产品/空间/资源/需求/场景混合），并返回各类实体总数。"""
+    try:
+        return catalog.global_search(_client, keyword=keyword, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def list_news(keyword: str = "", page: int = 1, page_size: int = 20) -> dict:
+    """列出行业资讯。"""
+    try:
+        return catalog.list_news(_client, keyword=keyword, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+# ---------------- 登录态个人数据工具 ----------------
+@mcp.tool()
+def get_my_profile() -> dict:
+    """获取当前登录用户个人资料（需配置账号密码）。"""
+    try:
+        return account.get_profile(_client)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def list_my_orders(flag: int = 0, product_name: str = "", provider: str = "",
+                   start_time: str = "", end_time: str = "",
+                   page: int = 1, page_size: int = 20) -> dict:
+    """我的数据产品订单。flag=0 我申请的(买方)/1 我供应的(卖方)。需登录。"""
+    try:
+        return account.list_orders(_client, flag=flag, product_name=product_name,
+                                   provider=provider, start_time=start_time,
+                                   end_time=end_time, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def get_transaction_summary(record_type: int = 2, type_: int = 1) -> dict:
+    """交易概览：本月/上月订单金额、分成金额、订单数、成功订单数。record_type=2买方/1卖方。需登录。"""
+    try:
+        return account.transaction_summary(_client, record_type=record_type, type_=type_)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def get_usage_details(product_name: str = "", page: int = 1, page_size: int = 20) -> dict:
+    """我的数据产品用量明细。需登录。"""
+    try:
+        return account.usage_details(_client, product_name=product_name, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def get_account_summary() -> dict:
+    """账户开票抬头与支付/收款账户信息。需登录。"""
+    try:
+        return account.account_summary(_client)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def list_my_spaces(managed: bool = False, page: int = 1, page_size: int = 20) -> dict:
+    """我加入(managed=False)或我管理(managed=True)的数据空间。需登录。"""
+    try:
+        return account.my_spaces(_client, managed=managed, page=page, page_size=page_size)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def get_my_messages() -> dict:
+    """我的消息中心。需登录。"""
+    try:
+        return account.my_messages(_client)
+    except Exception as e:
+        return _err(e)
+
+
+# ---------------- 分析与报告工具 ----------------
+@mcp.tool()
+def analyze_operations(top_n: int = 10) -> dict:
+    """全量运营分析：产品/空间/场景/需求规模，行业/供方/主体/定价/类型分布，上架趋势，
+    热度排行，空间生态，以及自动归纳的运营洞察。评估星罗数场运营情况的核心工具。"""
+    try:
+        return analysis.build_operations_analysis(_client, top_n=top_n)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def generate_operations_report(output_dir: str = "", format: str = "both",
+                               top_n: int = 10) -> dict:
+    """生成美观的运营分析报告。format: html/excel/both。输出单文件离线 HTML（交互图表）
+    和/或 Excel 工作簿（含原生图表）。返回生成文件的绝对路径。"""
+    try:
+        a = analysis.build_operations_analysis(_client, top_n=top_n)
+        d = _report_dir(output_dir)
+        stamp = a["generatedAt"].replace(":", "").replace(" ", "_").replace("-", "")
+        result = {"outputDir": str(d.resolve()), "files": []}
+        if format in ("html", "both"):
+            p = build_html_report(a, d / f"idatafield_operations_{stamp}.html")
+            result["files"].append(str(p.resolve()))
+        if format in ("excel", "both"):
+            p = build_excel_report(a, d / f"idatafield_operations_{stamp}.xlsx")
+            result["files"].append(str(p.resolve()))
+        result["overview"] = a["overview"]
+        result["insights"] = a["insights"]
+        return result
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool()
+def export_data(entity: str = "products", output_dir: str = "",
+                format: str = "csv") -> dict:
+    """导出公开实体数据。entity: products/spaces/scenes/demands。format: csv/xlsx。返回文件路径。"""
+    try:
+        import pandas as pd
+        if entity == "products":
+            rows = [catalog.normalize_product(p) for p in catalog.fetch_all_products(_client)]
+        elif entity == "spaces":
+            rows = catalog.fetch_all_spaces(_client)
+        elif entity == "scenes":
+            rows = catalog.fetch_all_scenes(_client)
+        elif entity == "demands":
+            rows = catalog.list_demands(_client, page_size=200)["records"]
+        else:
+            return {"error": f"未知实体 {entity}，可选 products/spaces/scenes/demands"}
+        d = _report_dir(output_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        df = pd.DataFrame(rows)
+        # 列表字段转字符串便于导出
+        for col in df.columns:
+            df[col] = df[col].apply(lambda v: "|".join(map(str, v)) if isinstance(v, list) else v)
+        path = d / f"idatafield_{entity}.{ 'xlsx' if format=='xlsx' else 'csv'}"
+        if format == "xlsx":
+            df.to_excel(path, index=False)
+        else:
+            df.to_csv(path, index=False, encoding="utf-8-sig")
+        return {"file": str(path.resolve()), "rows": len(rows)}
+    except Exception as e:
+        return _err(e)
+
+
+def main():
+    import logging
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+    mcp.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()
+

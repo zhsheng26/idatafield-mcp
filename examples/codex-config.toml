@@ -1,0 +1,9 @@
+# Codex: 追加到 ~/.codex/config.toml
+# 公开数据分析可省略 [mcp_servers.idatafield.env] 段
+[mcp_servers.idatafield]
+command = "uv"
+args = ["run", "--directory", "D:\\Develop\\DataFieldAgent", "idatafield-mcp"]
+
+[mcp_servers.idatafield.env]
+IDATAFIELD_USERNAME = "你的登录手机号"
+IDATAFIELD_PASSWORD = "你的密码"

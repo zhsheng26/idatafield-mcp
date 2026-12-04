@@ -1,0 +1,50 @@
+[project]
+name = "idatafield-mcp"
+description = "MCP server for analyzing iDataField (星罗数场·可信数据流通平台) data products, spaces, demands and personal account data, with built-in operations reports."
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["version"]
+license = { text = "MIT" }
+authors = [{ name = "zhsheng26", email = "welooky@126.com" }]
+keywords = ["mcp", "model-context-protocol", "idatafield", "data-analysis", "data-market", "china", "agent"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = [
+    "mcp[cli]>=1.2.0,<2.0",
+    "httpx>=0.27",
+    "pandas>=2.0",
+    "openpyxl>=3.1",
+    "jinja2>=3.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/zhsheng26/idatafield-mcp"
+Repository = "https://github.com/zhsheng26/idatafield-mcp"
+Issues = "https://github.com/zhsheng26/idatafield-mcp/issues"
+
+[project.scripts]
+idatafield-mcp = "idatafield_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/idatafield_mcp"]
+
+[tool.hatch.version]
+path = "src/idatafield_mcp/__init__.py"
+
+[dependency-groups]
+dev = ["pytest>=8.0", "respx>=0.21"]
+
+

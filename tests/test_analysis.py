@@ -1,0 +1,47 @@
+import pytest
+from idatafield_mcp import analysis, catalog
+
+
+@pytest.fixture
+def patched(monkeypatch, sample_products, sample_spaces, sample_scenes):
+    monkeypatch.setattr(catalog, "fetch_all_products", lambda c: sample_products)
+    monkeypatch.setattr(catalog, "fetch_all_spaces", lambda c: sample_spaces)
+    monkeypatch.setattr(catalog, "fetch_all_scenes", lambda c: sample_scenes)
+    monkeypatch.setattr(catalog, "global_search", lambda c, **k: {
+        "resourceCount": "5", "totalCount": "10"})
+    monkeypatch.setattr(catalog, "list_demands", lambda c, **k: {
+        "records": [{"name": "需求A", "industry": "制造业", "region": "安徽",
+                     "publishTime": "2026-05-01"}]})
+    return None
+
+
+def test_analysis_overview(patched):
+    a = analysis.build_operations_analysis(client=None, top_n=5)
+    ov = a["overview"]
+    assert ov["productTotal"] == 3
+    assert ov["spaceTotal"] == 2
+    assert ov["sceneTotal"] == 2
+    assert ov["demandTotal"] == 1
+    assert ov["totalVisits"] == 360
+    assert ov["providerCount"] == 2
+
+
+def test_analysis_pricing_dist(patched):
+    a = analysis.build_operations_analysis(client=None)
+    pm = {x["name"]: x["value"] for x in a["products"]["byPricing"]}
+    assert pm == {"付费": 1, "免费": 1, "面议": 1}
+
+
+def test_analysis_trend_and_insights(patched):
+    a = analysis.build_operations_analysis(client=None)
+    months = {t["month"]: t["count"] for t in a["products"]["publishTrend"]}
+    assert months == {"2026-04": 2, "2026-10": 1}
+    assert len(a["insights"]) >= 5
+    assert a["products"]["topByVisits"][0]["name"] == "医疗数据集"
+
+
+def test_analysis_spaces(patched):
+    a = analysis.build_operations_analysis(client=None)
+    assert a["spaces"]["totalProducts"] == 38
+    assert a["spaces"]["totalMembers"] == 13
+    assert a["spaces"]["topByProducts"][0]["name"] == "卫生空间"

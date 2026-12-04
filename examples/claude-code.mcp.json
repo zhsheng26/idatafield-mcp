@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "idatafield": {
+      "command": "uv",
+      "args": ["run", "--directory", "D:\\Develop\\DataFieldAgent", "idatafield-mcp"],
+      "env": {
+        "IDATAFIELD_USERNAME": "你的登录手机号",
+        "IDATAFIELD_PASSWORD": "你的密码"
+      }
+    }
+  }
+}
