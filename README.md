@@ -172,6 +172,11 @@ uv run pytest                    # 单元测试（20 项）
 uv run python scripts/smoke_live.py   # 只读冒烟测试 + 生成样例报告
 ```
 
+发布与托管部署流程见 [`docs/RELEASE.md`](docs/RELEASE.md)。
+
+```
+```
+
 ## 说明
 
 - **只读**：不含下单、加入空间、发布等写操作。
