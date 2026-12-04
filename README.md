@@ -123,7 +123,21 @@ cd idatafield-mcp && uv sync && uv run idatafield-mcp
 - **Cursor**：见 [`examples/cursor.mcp.json`](examples/cursor.mcp.json)
 - **Claude Desktop**：见 [`examples/claude-desktop.json`](examples/claude-desktop.json)
 
-技能安装（可选，指导智能体组合工具产出报告）：将 `skills/idatafield-analysis/` 复制到 `~/.codex/skills/` 或 `~/.claude/skills/`。
+## 安装 Skill（独立于 MCP）
+
+Skill 是给智能体的**指令文档**，与 MCP 服务**分开安装、独立使用**；不随 PyPI 包发布，也不包含在 ModelScope 托管服务中。
+
+将 `skills/idatafield-analysis/` 复制到智能体技能目录：
+
+```bash
+# Codex
+mkdir -p ~/.codex/skills && cp -r skills/idatafield-analysis ~/.codex/skills/
+# Claude Code
+mkdir -p ~/.claude/skills && cp -r skills/idatafield-analysis ~/.claude/skills/
+```
+
+Windows 一键脚本：`./scripts/install_skill.ps1 -Target codex`（或 `-Target claude`）；macOS/Linux：`./scripts/install_skill.sh codex`。
+详见 [`skills/README.md`](skills/README.md)。
 
 ## 部署到 ModelScope MCP 广场
 
