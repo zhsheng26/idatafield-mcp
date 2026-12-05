@@ -94,6 +94,17 @@ def build_excel_report(analysis: dict, out_path: str | Path) -> Path:
                     v = json.dumps(v, ensure_ascii=False)
                 rows.append({"维度": label_map.get(group, group), "指标": k, "数值": v})
         sheets["运营信号"] = pd.DataFrame(rows)
+    if analysis.get("risks"):
+        sheets["风险与机会"] = pd.DataFrame([{
+            "类型": "机会" if x.get("kind") == "opportunity" else "风险",
+            "级别": x.get("level", ""), "标题": x.get("title", ""),
+            "说明": x.get("detail", ""),
+        } for x in analysis["risks"]])
+    if analysis.get("actions"):
+        sheets["行动建议"] = pd.DataFrame([{
+            "优先级": x.get("priority", ""), "方向": x.get("title", ""),
+            "建议动作": x.get("detail", ""),
+        } for x in analysis["actions"]])
     if analysis.get("insights"):
         sheets["运营洞察"] = pd.DataFrame({"洞察": analysis["insights"]})
     if not sheets:

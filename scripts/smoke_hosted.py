@@ -29,6 +29,8 @@ async def main():
             print("signals keys:", list(sig.keys()))
             print("conversion:", sig.get("conversion"))
             assert "conversion" in sig, "signals missing conversion (not v0.5.0)"
+            print("risks:", len(d.get("risks") or []), "| actions:", len(d.get("actions") or []))
+            assert d.get("risks") and d.get("actions"), "missing risks/actions (not v0.6.0)"
             s = await session.call_tool("search_products", {"page_size": 1})
             sd = json.loads(s.content[0].text)
             print("search_products total:", sd.get("total"))

@@ -79,6 +79,25 @@ def test_analysis_signals_filtered_by_sections(patched):
     assert set(a["signals"]) <= {"conversion", "pricing"}
 
 
+def test_analysis_risks_and_actions(patched):
+    a = analysis.build_operations_analysis(client=None)
+    titles = [r["title"] for r in a["risks"]]
+    assert "流量转化偏低" in titles
+    assert "需求侧活跃度低" in titles
+    assert "头部集中度偏高" in titles
+    assert a["actions"][0]["priority"] == "P0"
+    assert 3 <= len(a["actions"]) <= 5
+    for x in a["risks"]:
+        assert x["kind"] in ("risk", "opportunity")
+        assert x["section"] in analysis.SECTION_KEYS
+
+
+def test_analysis_risks_filtered_by_sections(patched):
+    a = analysis.build_operations_analysis(client=None, sections="pricing")
+    assert all(r["section"] in ("overview", "pricing") for r in a["risks"])
+    assert all(x["section"] in ("overview", "pricing") for x in a["actions"])
+
+
 def test_analysis_provider_concentration(patched):
     a = analysis.build_operations_analysis(client=None)
     c = a["products"]["concentration"]
@@ -86,3 +105,8 @@ def test_analysis_provider_concentration(patched):
     assert c["providerCount"] == 2
     assert len(a["products"]["providerStats"]) == 2
     assert a["products"]["providerStats"][0]["name"] == "甲医院"
+
+
+def test_sections_keep_relevant_actions(patched):
+    a = analysis.build_operations_analysis(client=None, sections="providers")
+    assert any(x["section"] == "providers" for x in a["actions"])

@@ -30,13 +30,13 @@ uv run python scripts/e2e_check.py       # 登录/维度/个人报告贯通
 uv run python scripts/smoke_hosted.py    # 托管 Streamable HTTP 冒烟（需 .tools/remote_url.txt）
 ```
 
-## 关键事实（截至 v0.5.0）
+## 关键事实（截至 v0.6.1）
 
 - PyPI 包：`idatafield-mcp`；GitHub：`zhsheng26/idatafield-mcp`。
 - Git remote 必须走 SSH 443：`ssh://git@ssh.github.com:443/zhsheng26/idatafield-mcp.git`
   （github.com 直连常被阻断；push 失败时重试 3-4 次）。
 - ModelScope 服务：`welooky/idatafield-mcp`；部署管理页：`https://www.modelscope.cn/my/mcpDeploy`。
-- 当前工具数：**24**；`analyze_operations` / `generate_operations_report` 返回结构化 `signals`。
+- 当前工具数：**24**；`analyze_operations` / `generate_operations_report` 返回 `signals` 与 `risks`/`actions`。
 - 分析维度 key：`overview,supply,providers,pricing,trend,spaces,scenes,demands`。
 - Skill 安装位置：`C:\Users\zhangsheng\.codex\skills\idatafield-analysis\SKILL.md`。
 

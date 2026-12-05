@@ -220,6 +220,8 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
     }
     analysis["insights"] = _build_insights(analysis)
     analysis["signals"] = _build_signals(analysis)
+    analysis["risks"], analysis["actions"] = _build_risks_and_actions(
+        analysis, analysis["signals"])
     analysis["sections"] = normalize_sections(sections)
     return _prune_sections(analysis)
 
@@ -230,6 +232,10 @@ def _prune_sections(a: dict) -> dict:
     keep = set(secs)
     out = {"generatedAt": a["generatedAt"], "sections": secs, "insights": a["insights"],
            "signals": _filter_signals(a.get("signals") or {}, keep)}
+    out["risks"] = [x for x in a.get("risks") or []
+                    if x["section"] == "overview" or x["section"] in keep]
+    out["actions"] = [x for x in a.get("actions") or []
+                      if x["section"] == "overview" or x["section"] in keep][:5]
     if "overview" in secs:
         out["overview"] = a["overview"]
     p = {}
@@ -417,3 +423,137 @@ def _build_signals(a: dict) -> dict:
         }
 
     return signals
+
+
+def _build_risks_and_actions(a: dict, sig: dict) -> tuple:
+    """基于 signals 的结构化阈值，生成风险/机会与行动建议（文案固定、数字可核对）。"""
+    risks, actions = [], []
+
+    conv = sig.get("conversion") or {}
+    if (conv.get("visits") or 0) >= 100 and (conv.get("rate") or 0) < 0.05:
+        rate = conv["rate"]
+        risks.append({
+            "kind": "risk", "section": "overview",
+            "level": "高" if rate < 0.025 else "中",
+            "title": "流量转化偏低",
+            "detail": (f"累计访问 {conv['visits']:,} 次、使用 {conv['uses']} 次，"
+                       f"使用/访问比 {rate * 100:.1f}%；平均每产品 "
+                       f"{conv.get('avgVisitsPerProduct', 0)} 次访问，"
+                       f"目录曝光尚未充分转化为使用。"),
+        })
+        actions.append({
+            "priority": "P0", "section": "overview", "title": "流量转化",
+            "detail": (f"产品页增加数据样例预览与「申请试用/询价」入口，把使用/访问比"
+                       f"（当前 {rate * 100:.1f}%）纳入季度核心指标，按月跟踪。"),
+        })
+
+    pub = sig.get("publishing") or {}
+    if (pub.get("peakShare") or 0) >= 0.4:
+        risks.append({
+            "kind": "risk", "section": "trend", "level": "中",
+            "title": "上架节奏集中",
+            "detail": (f"{pub['peakMonth']} 单月上架 {pub['peakCount']} 个，"
+                       f"占全量 {pub['peakShare'] * 100:.1f}%；其余 "
+                       f"{pub['monthSpan'] - 1} 个月月均 {pub['restMonthlyAvg']} 个，"
+                       f"日常上架节奏弱于集中上线阶段。"),
+        })
+        actions.append({
+            "priority": "P1", "section": "trend", "title": "上架节奏",
+            "detail": (f"把集中上线转为月度稳态（参考其余月份月均 {pub['restMonthlyAvg']} 个，"
+                       f"建议目标 20-30 个/月），配合行业主题活动排期，避免脉冲式供给。"),
+        })
+
+    dem = sig.get("demand") or {}
+    ratio = dem.get("productsPerDemand")
+    if dem and ((dem.get("total") or 0) < 10 or (ratio or 0) >= 20):
+        invalid = dem.get("invalidCount") or 0
+        extra = f"（其中 {invalid} 条为无实质内容的无效需求）" if invalid else ""
+        ratio_txt = f"{ratio:.0f}:1" if ratio else "无有效需求"
+        risks.append({
+            "kind": "risk", "section": "demands",
+            "level": "高" if (ratio or 0) >= 50 else "中",
+            "title": "需求侧活跃度低",
+            "detail": (f"需求大厅仅 {dem.get('total', 0)} 条需求{extra}，对应 "
+                       f"{dem.get('productTotal', 0)} 个产品，供需比约 {ratio_txt}；"
+                       f"需求样本有限，需求侧活跃度偏低。"),
+        })
+        actions.append({
+            "priority": "P0", "section": "demands", "title": "需求运营",
+            "detail": ("重启需求大厅：上线需求模板与审核机制（剔除无效需求），"
+                       "围绕主行业定向征集，建立「需求-产品」匹配清单，设定月度有效需求目标。"),
+        })
+
+    sp = sig.get("spaces") or {}
+    if sp and (sp.get("zeroTradeShare") or 0) >= 0.5:
+        top = sp.get("topByTrades") or {}
+        empty = sp.get("emptyProductCount") or 0
+        empty_txt = f"；{empty} 个空间尚未挂载产品" if empty else ""
+        risks.append({
+            "kind": "risk", "section": "spaces", "level": "中",
+            "title": "空间冷热不均",
+            "detail": (f"{sp.get('total', 0)} 个空间中 {sp.get('zeroTradeCount', 0)} 个交易数为 0，"
+                       f"交易最高的是「{top.get('name', '-')}」（{top.get('trades', 0)} 笔）"
+                       f"{empty_txt}。"),
+        })
+        actions.append({
+            "priority": "P2", "section": "spaces", "title": "空间生态",
+            "detail": (f"复制「{top.get('name', '-')}」（{top.get('members', 0)} 名成员 / "
+                       f"{top.get('trades', 0)} 笔交易）的运营打法到低活跃空间；"
+                       f"对 0 产品、0 交易空间做招商或清退，避免空壳空间稀释生态指标。"),
+        })
+
+    prov = sig.get("providers") or {}
+    if prov and ((prov.get("cr3Products") or 0) >= 40 or (prov.get("hhiProducts") or 0) >= 800):
+        risks.append({
+            "kind": "risk", "section": "providers", "level": "中",
+            "title": "头部集中度偏高",
+            "detail": (f"产品 CR3 {prov['cr3Products']}%、CR5 {prov['cr5Products']}%，"
+                       f"HHI {prov['hhiProducts']}；头部供方多为数据空间运营主体，"
+                       f"供给与生态高度重叠，腰部供方有待培育。"),
+        })
+        actions.append({
+            "priority": "P2", "section": "providers", "title": "供方结构",
+            "detail": (f"培育腰部供方：面向 CR3 之外的供方做定向招商与联合运营，"
+                       f"把产品 CR3（当前 {prov['cr3Products']}%）降到 40% 以下。"),
+        })
+
+    pr = sig.get("pricing") or {}
+    if pr and (pr.get("paidShare") or 0) >= 0.8 and (pr.get("freeShare") or 0) <= 0.05:
+        risks.append({
+            "kind": "risk", "section": "pricing", "level": "中",
+            "title": "商业化结构单一",
+            "detail": (f"付费 {pr.get('paid', 0)} 个（{pr['paidShare'] * 100:.1f}%）、"
+                       f"面议 {pr.get('nego', 0)} 个、免费 {pr.get('free', 0)} 个；"
+                       f"免费/试用供给仅占 {pr['freeShare'] * 100:.1f}%，需求方决策门槛偏高。"),
+        })
+        actions.append({
+            "priority": "P1", "section": "pricing", "title": "商业化分层",
+            "detail": (f"补充免费样例/试用装作为引流层；为 {pr.get('nego', 0)} 个面议产品"
+                       f"制定标准报价单与授权流程，缩短从浏览到成交的链路。"),
+        })
+
+    hot = sig.get("hotProducts") or {}
+    if hot and hot.get("topN") and (hot.get("healthCount") or 0) / hot["topN"] >= 0.5:
+        top_product = hot.get("topProduct") or {}
+        risks.append({
+            "kind": "opportunity", "section": "providers", "level": "机会",
+            "title": "医疗健康是已验证的热点",
+            "detail": (f"访问 TOP{hot['topN']} 产品中 {hot['healthCount']} 个属卫生行业，"
+                       f"最高为「{top_product.get('name', '-')}」"
+                       f"（{top_product.get('visits', 0)} 次），可作为重点行业持续深耕。"),
+        })
+
+    if sp and (sp.get("topByTrades") or {}).get("trades", 0) >= 10:
+        top = sp["topByTrades"]
+        risks.append({
+            "kind": "opportunity", "section": "spaces", "level": "机会",
+            "title": "存在可复制的空间样板",
+            "detail": (f"「{top.get('name', '-')}」已形成 {top.get('trades', 0)} 笔交易、"
+                       f"{top.get('members', 0)} 名成员，是当前交易规模最大的空间，"
+                       f"其运营打法可复制到同类空间。"),
+        })
+
+    risks.sort(key=lambda r: 0 if r["kind"] == "risk" else 1)
+    order = {"P0": 0, "P1": 1, "P2": 2}
+    actions.sort(key=lambda x: order.get(x["priority"], 9))
+    return risks, actions

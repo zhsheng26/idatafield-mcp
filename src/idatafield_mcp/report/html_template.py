@@ -66,6 +66,22 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
 .b-free{background:#dcfce7;color:#166534}.b-paid{background:#dbeafe;color:#1e40af}
 .b-nego{background:#fef3c7;color:#92400e}
+.b-high{background:#fee2e2;color:#b91c1c}.b-mid{background:#fef3c7;color:#92400e}
+.b-p0{background:#fee2e2;color:#b91c1c}.b-p1{background:#fef3c7;color:#92400e}
+.b-p2{background:#dcfce7;color:#166534}
+.riskcard{display:flex;gap:14px;padding:14px 16px;border:1px solid var(--line);
+  border-radius:12px;margin-bottom:10px;background:#fff}
+.riskcard.opp{background:#f0fdf4;border-color:#bbf7d0}
+.riskcard .txt{font-size:14px}.riskcard .txt b{display:block;margin-bottom:2px}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:18px 22px;margin-bottom:24px;box-shadow:var(--shadow)}
+.toc h2{font-size:15px;font-weight:700;color:var(--ink)}
+.toc ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.toc a{display:inline-block;padding:6px 12px;border-radius:999px;background:#f1f5f9;
+  color:#334155;text-decoration:none;font-size:13px;transition:background .15s,color .15s}
+.toc a:hover{background:#dbeafe;color:#1e40af}
+.section{scroll-margin-top:20px}
+html{scroll-behavior:smooth}
 .rank{display:inline-flex;width:22px;height:22px;border-radius:6px;background:#eef2ff;color:#3730a3;
   font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:8px}
 .footer{text-align:center;color:var(--sub);font-size:12.5px;margin-top:30px;line-height:1.9}
@@ -83,19 +99,34 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   <span class="tag">分析维度 {{ secs|length }} 项</span>
 </div>
 <div class="wrap">
+  <nav class="toc" aria-label="报告目录">
+    <h2>目录</h2>
+    <ul>
+      <li><a href="#conclusions">核心结论</a></li>
+      {% if 'supply' in secs %}<li><a href="#supply">供给结构</a></li>{% endif %}
+      {% if 'providers' in secs %}<li><a href="#providers">供方竞争</a></li>{% endif %}
+      {% if 'pricing' in secs %}<li><a href="#pricing">定价模式</a></li>{% endif %}
+      {% if 'trend' in secs %}<li><a href="#trend">上架趋势</a></li>{% endif %}
+      {% if 'spaces' in secs %}<li><a href="#spaces">数据空间</a></li>{% endif %}
+      {% if 'scenes' in secs or 'demands' in secs %}<li><a href="#scenes">场景与需求</a></li>{% endif %}
+      {% if risks %}<li><a href="#risks">风险与机会</a></li>{% endif %}
+      {% if actions %}<li><a href="#actions">行动建议</a></li>{% endif %}
+      <li><a href="#notes">口径说明</a></li>
+    </ul>
+  </nav>
   {% if 'overview' in secs and kpis %}
   <div class="kpis">
     {% for k in kpis %}<div class="kpi"><div class="v">{{ k.value }}</div><div class="l">{{ k.label }}</div></div>{% endfor %}
   </div>
-  <div class="section">
-    <h2>核心运营洞察</h2>
+  <div class="section" id="conclusions">
+    <h2>核心结论</h2>
     <div class="desc">结论先行：以下为基于全量公开目录数据自动归纳的关键判断</div>
     <ol class="insights">{% for i in insights %}<li>{{ i }}</li>{% endfor %}</ol>
   </div>
   {% endif %}
 
   {% if 'supply' in secs %}
-  <div class="section">
+  <div class="section" id="supply">
     <h2>数据产品供给结构</h2>
     <div class="desc">行业分布、数据主体构成与产品类型</div>
     <div class="grid2">
@@ -107,7 +138,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   {% endif %}
 
   {% if 'providers' in secs %}
-  <div class="section">
+  <div class="section" id="providers">
     <h2>供方竞争与热门产品</h2>
     <div class="desc">按访问量识别头部供方与需求热度</div>
     <div id="c_provider" class="chart tall"></div>
@@ -137,7 +168,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   {% endif %}
 
   {% if 'pricing' in secs %}
-  <div class="section">
+  <div class="section" id="pricing">
     <h2>定价模式</h2>
     <div class="desc">免费 / 付费 / 面议构成，反映商业化程度</div>
     <div id="c_pricing" class="chart"></div>
@@ -145,7 +176,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   {% endif %}
 
   {% if 'trend' in secs %}
-  <div class="section">
+  <div class="section" id="trend">
     <h2>上架趋势与运营节奏</h2>
     <div class="desc">产品上架月度节奏，识别集中上线与推广节点</div>
     <div id="c_trend" class="chart"></div>
@@ -153,7 +184,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   {% endif %}
 
   {% if 'spaces' in secs %}
-  <div class="section">
+  <div class="section" id="spaces">
     <h2>数据空间生态</h2>
     <div class="desc">空间类型构成与挂载产品规模</div>
     <div class="grid2"><div id="c_spacetype" class="chart"></div><div class="note">数据空间是平台运营的核心载体：观察空间类型、成员数与产品挂载量，可评估生态活跃度。</div></div>
@@ -165,7 +196,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   {% endif %}
 
   {% if 'scenes' in secs or 'demands' in secs %}
-  <div class="section">
+  <div class="section" id="scenes">
     <h2>应用场景与数据需求</h2>
     <div class="desc">场景落地行业分布与需求侧活跃情况</div>
     {% if 'scenes' in secs %}<div id="c_sceneindustry" class="chart tall"></div>
@@ -178,9 +209,44 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   </div>
   {% endif %}
 
+  {% if risks %}
+  <div class="section" id="risks">
+    <h2>风险与机会</h2>
+    <div class="desc">基于供给、需求、流量与空间数据的事实性判断，按风险优先排序</div>
+    {% for r in risks %}
+    <div class="riskcard{% if r.kind == 'opportunity' %} opp{% endif %}">
+      <span class="badge {{ r.badgeClass }}">{{ r.badge }}</span>
+      <div class="txt"><b>{{ r.title }}</b>{{ r.detail }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if actions %}
+  <div class="section" id="actions">
+    <h2>行动建议</h2>
+    <div class="desc">按优先级排序，聚焦供需撮合、节奏运营与商业化转化</div>
+    <table><thead><tr><th style="width:70px">优先级</th><th style="width:130px">方向</th><th>建议动作</th></tr></thead>
+    <tbody>{% for a in actions %}<tr>
+      <td><span class="badge b-{{ a.priority|lower }}">{{ a.priority }}</span></td>
+      <td>{{ a.title }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+  {% endif %}
+
+  <div class="section" id="notes">
+    <h2>附录：口径说明</h2>
+    <div class="desc">数据边界与指标定义</div>
+    <div class="note" style="line-height:2">
+      数据来源：www.idatafield.com 公开门户接口，快照时间 {{ generatedAt }}（公开目录快照，非实时）。<br>
+      定价口径：按平台 isFree 字段划分免费 / 付费 / 面议，不代表实际成交价格。<br>
+      访问口径：访问量为产品累计 PV，不等于成交；使用量为平台统计的产品使用次数。<br>
+      需求口径：需求大厅公开需求 {{ demand_total }} 条{% if demand_total < 10 %}，样本有限，相关结论仅作方向性参考{% endif %}{% if invalid_demands %}；其中 {{ invalid_demands }} 条为无实质内容的无效需求{% endif %}。<br>
+      范围说明：本报告基于公开目录数据，不含个人订单、成交金额与收款信息。
+    </div>
+  </div>
+
   <div class="footer">
-    本报告由 idatafield-mcp 自动生成 · 数据截至 {{ generatedAt }}<br>
-    口径说明：数据为平台公开门户快照，不含真实交易额；定价按平台 isFree 口径（免费/付费/面议）；访问量为累计 PV，非成交指标。
+    本报告由 idatafield-mcp 自动生成 · 数据截至 {{ generatedAt }}
   </div>
 </div>
 <script>{{ echarts_js }}</script>
@@ -274,12 +340,26 @@ def render_html(analysis: dict, title: str, echarts_js: str) -> str:
     provider_rows = [dict(x, pricingText=_pricing_text(x.get("pricing")))
                      for x in (p.get("providerStats") or [])]
     concentration = p.get("concentration") or {}
+    risk_rows = []
+    for r in analysis.get("risks") or []:
+        if r.get("kind") == "opportunity":
+            badge_text, badge_cls = "机会", "b-free"
+        elif r.get("level") == "高":
+            badge_text, badge_cls = "高", "b-high"
+        else:
+            badge_text, badge_cls = "中", "b-mid"
+        risk_rows.append(dict(r, badge=badge_text, badgeClass=badge_cls))
+    demand_total = ov.get("demandTotal") or 0
+    invalid_demands = sum(1 for d in (analysis.get("demands") or [])
+                          if len(str(d.get("name") or "").strip()) <= 2)
     ctx = {
         "title": title, "generatedAt": analysis.get("generatedAt", ""),
         "kpis": kpis, "insights": analysis.get("insights") or [],
         "top_products": top_products,
         "provider_rows": provider_rows,
         "concentration": concentration,
+        "risks": risk_rows, "actions": analysis.get("actions") or [],
+        "demand_total": demand_total, "invalid_demands": invalid_demands,
         "spaces": (analysis.get("spaces") or {}).get("topByProducts") or [],
         "top_scenes": (analysis.get("scenes") or {}).get("topByVisits") or [],
         "demands": (analysis.get("demands") or [])[:10],
