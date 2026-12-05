@@ -14,7 +14,7 @@ SPACE_CLASS = "/serviceNode/data-spaces/dataSpaces/classification"
 DEMAND_PAGE = "/serviceNode/demand/demandCenter/page"
 DEMAND_DETAIL = "/serviceNode/demand/demandCenter/details/"
 SCENE_PAGE = "/serviceNode/application/scene/data-space/page"
-RESOURCE_PAGE = "/pad/pcDataResource/pageList"
+RESOURCE_PAGE = "/serviceNode/resource/list"
 GLOBAL_SEARCH = "/serviceNode/home/data-spaces/global"
 NEWS_PAGE = "/pad/industryNewss/home-page/list"
 NEWS_CAROUSEL = "/pad/industryNewss/top-carousel/list"
@@ -161,13 +161,30 @@ def fetch_all_scenes(client: ApiClient) -> list:
     return raw
 
 
+def normalize_resource(r: dict) -> dict:
+    return {
+        "resourceId": r.get("resourceId"),
+        "resourceName": r.get("resourceName"),
+        "industry": r.get("industryName") or r.get("industry") or "未分类",
+        "owner": r.get("resourceOwner") or r.get("providerName"),
+        "format": r.get("resourceFormat"),
+        "dataSource": r.get("dataSource"),
+        "region": r.get("regionNodeName") or "",
+        "status": r.get("resourceStatus"),
+        "abstract": (r.get("resourceAbstract") or "")[:300],
+        "firstTime": r.get("firstTime"),
+        "latestTime": r.get("latestTime"),
+    }
+
+
 def list_resources(client: ApiClient, *, keyword="", page=1, page_size=20) -> dict:
     body = dict(RESOURCE_QUERY_DEFAULT)
     body.update({"resourceName": keyword, "keyword": keyword,
                  "pageNum": page, "pageSize": page_size})
     data = client.post(RESOURCE_PAGE, body) or {}
+    records = data.get("records") or data.get("list") or []
     return {"total": data.get("total", 0),
-            "records": data.get("list") or data.get("records") or []}
+            "records": [normalize_resource(r) for r in records]}
 
 
 def global_search(client: ApiClient, *, keyword="", page=1, page_size=20) -> dict:

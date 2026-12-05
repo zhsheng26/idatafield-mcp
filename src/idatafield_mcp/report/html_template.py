@@ -29,7 +29,7 @@ body{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif
 .hero .meta{font-size:14px;opacity:.92}
 .hero .tag{display:inline-block;background:rgba(255,255,255,.18);padding:3px 12px;
   border-radius:999px;font-size:12px;margin-top:16px;margin-right:8px;backdrop-filter:blur(4px)}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:28px}
 .kpi{background:var(--card);border-radius:16px;padding:20px 22px;box-shadow:var(--shadow);
   border:1px solid var(--line);position:relative;overflow:hidden}
 .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}
@@ -40,6 +40,7 @@ body{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif
 .kpi:nth-child(6)::before{background:var(--rose)}
 .kpi:nth-child(7)::before{background:var(--brand2)}
 .kpi:nth-child(8)::before{background:var(--accent)}
+.kpi:nth-child(9)::before{background:var(--violet)}
 .kpi .v{font-size:30px;font-weight:800;line-height:1.2}
 .kpi .l{font-size:13px;color:var(--sub);margin-top:4px}
 .section{background:var(--card);border-radius:18px;padding:26px 28px;margin-bottom:24px;
@@ -256,6 +257,7 @@ def render_html(analysis: dict, title: str, echarts_js: str) -> str:
         kpis = [
             {"label": "数据产品", "value": ov.get("productTotal", 0)},
             {"label": "数据空间", "value": ov.get("spaceTotal", 0)},
+            {"label": "数据资源", "value": ov.get("resourceTotal", 0)},
             {"label": "应用场景", "value": ov.get("sceneTotal", 0)},
             {"label": "数据需求", "value": ov.get("demandTotal", 0)},
             {"label": "供方主体", "value": ov.get("providerCount", 0)},

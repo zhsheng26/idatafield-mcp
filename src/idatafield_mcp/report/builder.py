@@ -42,6 +42,7 @@ def build_excel_report(analysis: dict, out_path: str | Path) -> Path:
     if ov:
         overview_rows = [
             ("数据产品总数", ov.get("productTotal")), ("数据空间总数", ov.get("spaceTotal")),
+            ("数据资源总数", ov.get("resourceTotal")),
             ("应用场景总数", ov.get("sceneTotal")), ("数据需求总数", ov.get("demandTotal")),
             ("供方主体数", ov.get("providerCount")), ("覆盖行业数", ov.get("industryCount")),
             ("产品累计访问量", ov.get("totalVisits")), ("产品累计使用量", ov.get("totalUses")),

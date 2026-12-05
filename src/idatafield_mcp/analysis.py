@@ -166,6 +166,14 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
     else:
         concentration = {}
 
+    # 数据资源：优先取资源目录接口总数（与全站搜索计数口径可能不同），失败时回退全局搜索
+    try:
+        resource_total = int(catalog.list_resources(client, page_size=1).get("total") or 0)
+    except Exception:
+        resource_total = 0
+    if not resource_total:
+        resource_total = int(overview.get("resourceCount") or 0)
+
     analysis = {
         "generatedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "overview": {
@@ -173,8 +181,8 @@ def build_operations_analysis(client: ApiClient, *, top_n=10, sections=None) -> 
             "spaceTotal": len(spaces_raw),
             "sceneTotal": len(scenes_raw),
             "demandTotal": len(demands),
-            "resourceTotal": overview.get("resourceCount"),
-            "globalTotal": overview.get("totalCount"),
+            "resourceTotal": resource_total,
+            "globalTotal": int(overview.get("totalCount") or 0),
             "totalVisits": total_visits,
             "totalUses": total_uses,
             "providerCount": int(df["provider"].nunique()) if not df.empty else 0,
@@ -256,7 +264,8 @@ def _build_insights(a: dict) -> list:
     p = a["products"]
     ins.append(
         f"平台当前汇聚数据产品 {ov['productTotal']} 个、数据空间 {ov['spaceTotal']} 个、"
-        f"应用场景 {ov['sceneTotal']} 个、数据需求 {ov['demandTotal']} 条，"
+        f"数据资源 {ov.get('resourceTotal', 0)} 项、应用场景 {ov['sceneTotal']} 个、"
+        f"数据需求 {ov['demandTotal']} 条，"
         f"覆盖 {ov['industryCount']} 个行业、{ov['providerCount']} 家供方主体。")
     if p["byIndustry"]:
         top = p["byIndustry"][0]

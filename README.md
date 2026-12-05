@@ -169,7 +169,7 @@ Windows 一键脚本：`./scripts/install_skill.ps1 -Target codex`（或 `-Targe
 
 ```bash
 uv sync
-uv run pytest                    # 单元测试（31 项）
+uv run pytest                    # 单元测试（35 项）
 uv run python scripts/smoke_live.py   # 只读冒烟测试 + 生成样例报告
 uv run python scripts/e2e_check.py    # 登录/维度/个人报告贯通测试
 ```

@@ -22,8 +22,17 @@ def test_analysis_overview(patched):
     assert ov["spaceTotal"] == 2
     assert ov["sceneTotal"] == 2
     assert ov["demandTotal"] == 1
+    assert ov["resourceTotal"] == 5  # 资源接口不可用时回退全局搜索 resourceCount
+    assert ov["globalTotal"] == 10
     assert ov["totalVisits"] == 360
     assert ov["providerCount"] == 2
+
+
+def test_analysis_resource_total_prefers_resource_list(monkeypatch, patched):
+    monkeypatch.setattr(catalog, "list_resources",
+                        lambda c, **k: {"total": 6, "records": []})
+    a = analysis.build_operations_analysis(client=None)
+    assert a["overview"]["resourceTotal"] == 6
 
 
 def test_analysis_pricing_dist(patched):

@@ -17,7 +17,7 @@
 ```bash
 git status                 # 应干净或仅含本次改动
 uv sync
-uv run pytest -q           # 必须全部通过（当前 31 项）
+uv run pytest -q           # 必须全部通过（当前 35 项）
 ```
 
 - 若改了行为：同步更新 `README.md` 与 `skills/idatafield-analysis/SKILL.md`。

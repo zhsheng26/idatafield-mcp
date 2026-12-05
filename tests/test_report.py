@@ -21,6 +21,7 @@ def test_html_report(ana, tmp_path):
     assert "echarts" in html
     assert "核心运营洞察" in html
     assert "医疗数据集" in html
+    assert "数据资源" in html  # KPI 卡片包含数据资源
     assert "c_industry" in html
     assert p.stat().st_size > 100000  # 内联 echarts
 
@@ -34,3 +35,5 @@ def test_excel_report(ana, tmp_path):
                  "运营信号", "运营洞察"]:
         assert name in wb.sheetnames
     assert wb["上架趋势"]._charts  # 含原生图表
+    labels = [r[0].value for r in wb["运营概览"].iter_rows()]
+    assert "数据资源总数" in labels
