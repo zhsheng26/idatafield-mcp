@@ -63,6 +63,25 @@ description: 分析星罗数场可信数据流通平台(www.idatafield.com)并�
 - 个人报告：`generate_personal_report(format="...", output_dir="...")`。
 - 需要先看数字再写解读时：`analyze_operations(sections="...")` / `analyze_personal()`。
 - `sections` 取值：`overview,supply,providers,pricing,trend,spaces,scenes,demands`（overview 始终包含）。
+- **风险与行动由 Skill 组织后写入报告**：先根据 `signals` 拟好 `narrative`，再调用
+  `generate_operations_report(..., narrative=json.dumps(narrative, ensure_ascii=False))`。
+  不传 `narrative` 时，MCP 用默认规则生成兜底文案。
+
+`narrative` 结构（风险 3-5 条、行动 3-5 条，数字必须来自 `signals`）：
+
+```json
+{
+  "risks": [
+    {"kind": "risk", "level": "高", "title": "流量转化偏低", "detail": "累计访问 3,718 次、使用 88 次，使用/访问比 2.4%……"},
+    {"kind": "opportunity", "level": "机会", "title": "医疗健康是已验证的热点", "detail": "访问 TOP10 中 7 个属卫生行业……"}
+  ],
+  "actions": [
+    {"priority": "P0", "title": "流量转化", "detail": "产品页增加样例预览与试用入口……"}
+  ]
+}
+```
+
+- HTML 会把 `narrative` 渲染为「风险与机会」「行动建议」章节，并纳入目录；Excel 同步生成两个工作表。
 - `analyze_operations` 与 `generate_operations_report` 均返回 `signals`（结构化事实）以及基于信号生成的 `risks` / `actions`（风险与机会、行动建议）。
 - 报告文件（HTML/Excel）包含：目录、KPI、核心结论、分维度图表、风险与机会、行动建议、口径附录；HTML 目录支持点击锚点跳转。
 
@@ -71,8 +90,8 @@ description: 分析星罗数场可信数据流通平台(www.idatafield.com)并�
 交付内容：
 1. 报告的**绝对路径**（HTML 浏览器打开看交互图表，Excel 供二次加工）。
 2. **3-5 条核心结论**（每条带数字，来自 `insights`）。
-3. **3-5 条风险与机会**（优先引用报告 `risks`，可结合用户语境补充；每条引用具体数字）。
-4. **3-5 条行动建议**（优先引用报告 `actions`；数字须能在 `signals` 中核对）。
+3. **3-5 条风险与机会**（报告中 `risks` 即本 Skill 写入的 narrative，对话中给出摘要）。
+4. **3-5 条行动建议**（报告中 `actions` 同上，含 P0/P1/P2 优先级）。
 5. 数据截止时间与口径说明。
 
 自检清单（逐项确认后再回复用户）：
@@ -81,6 +100,8 @@ description: 分析星罗数场可信数据流通平台(www.idatafield.com)并�
 - [ ] KPI/结论中的数字与 `analyze_operations` 返回一致，无自造数据。
 - [ ] 风险/建议中的数字均可在 `signals`（或 `insights`）中核对，无自造判断。
 - [ ] HTML 含目录，且锚点可跳转到核心结论/风险与机会/行动建议/口径说明。
+- [ ] 传入的 `narrative` 已写入 HTML（检查自定义标题出现），数字与 `signals` 一致。
+- [ ] 大屏为左侧固定目录 + 右侧滚动内容，小屏为上下堆叠。
 - [ ] 空数据（资讯/需求/个人订单）已如实说明，未编造。
 - [ ] 区分"公开目录快照"与"真实交易数据"，未夸大。
 
@@ -99,6 +120,7 @@ description: 分析星罗数场可信数据流通平台(www.idatafield.com)并�
 8. 附录：口径说明（免费/付费/面议定义、访问量≠成交、数据快照时间）。
 
 **视觉**：深蓝/青色主色、白底卡片、克制留白；KPI 卡片 + 交互图表 + 表格；结构占比用环形图、趋势用折线/面积图、排名用横向条形图。不堆砌花哨效果。
+**布局**：大屏（>980px）左侧目录 sticky 固定、右侧内容滚动；小屏目录变为顶部横向标签、内容上下堆叠；滚动时目录高亮当前章节。
 
 **文案**：短句、数字化、可执行；每个判断必须有数据支撑；禁用无依据的"大幅/显著/领先/爆发"；明确区分事实、推断与建议。
 

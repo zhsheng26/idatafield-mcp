@@ -74,7 +74,7 @@ STDIO 类型，使用 PyPI 包 `idatafield-mcp`，通过 `uvx` 运行。**默认
 
 **分析与报告**
 - `analyze_operations`：全量运营指标聚合（行业/供方/主体/定价分布、上架趋势、热度排行、空间生态、自动洞察）+ 结构化信号 `signals`（转化率、峰值月占比、供需比、零交易空间、CR3/HHI、付费占比等事实指标）
-- `generate_operations_report`：生成**单文件离线 HTML 报告**（内联 ECharts 交互图表）+ **Excel 工作簿**（含原生图表）
+- `generate_operations_report`：生成**单文件离线 HTML 报告**（内联 ECharts 交互图表 + 响应式固定目录）+ **Excel 工作簿**（含原生图表）；可选 `narrative` 参数写入 Skill 组织的风险/行动文案
 - `export_data`：任意实体导出 CSV/XLSX
 
 ## 工具清单（24 个）
@@ -91,13 +91,14 @@ STDIO 类型，使用 PyPI 包 `idatafield-mcp`，通过 `uvx` 运行。**默认
 1. **选范围**：询问用户分析哪些维度（供给/供方/定价/趋势/空间/场景/需求），映射为 `sections` 参数。
 2. **问个人数据**：询问是否分析个人交易/用量；需要时引导用户提供 token（推荐）或账号密码。
 3. **配凭据**：调用 `configure_credentials(token=...)` 或 `configure_credentials(username=..., password=...)`，**运行时生效、无需重启**。
-4. **出报告**：`generate_operations_report(sections=..., format="both")`；个人数据用 `generate_personal_report`。
+4. **出报告**：先按 `signals` 组织 `narrative`，再 `generate_operations_report(sections=..., format="both", narrative=...)`；个人数据用 `generate_personal_report`。
 5. **自检交付**：核对维度一致、数字准确、空数据如实说明，给出绝对路径 + 核心结论 + 报告内风险/行动建议。
 
 ## 报告风格
 
 面向运营负责人/管理层的"运营体检"：结论先行、数据支撑、可执行。
 固定结构：封面 → 目录（锚点跳转）→ KPI 概览 → 核心结论 → 分维度分析 → 风险与机会 → 行动建议 → 口径附录。
+布局：大屏左侧目录 sticky 固定、右侧内容滚动；小屏目录在顶部、内容上下堆叠（响应式）。
 风险/机会与行动建议由 MCP 基于 `signals` 生成，随 HTML/Excel 一并交付；Skill 负责对话中的提炼与补充。
 视觉：深蓝/青色主色、白底卡片、克制留白；KPI 卡片 + 交互图表 + 表格；结构用环形图、趋势用折线、排名用横向条形。
 文案：短句、数字化；每个判断有数据支撑；禁用无依据的"大幅/显著"；区分公开快照与真实交易数据。

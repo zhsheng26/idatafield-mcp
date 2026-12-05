@@ -21,7 +21,9 @@ _TEMPLATE = r"""<!DOCTYPE html>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
   background:var(--bg);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1200px;margin:0 auto;padding:0 20px 64px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 20px 64px}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start}
+.content{min-width:0}
 .hero{background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 45%,#0ea5e9 100%);
   color:#fff;padding:52px 42px;border-radius:0 0 30px 30px;margin-bottom:28px;
   box-shadow:0 12px 40px rgba(37,99,235,.25)}
@@ -73,13 +75,15 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   border-radius:12px;margin-bottom:10px;background:#fff}
 .riskcard.opp{background:#f0fdf4;border-color:#bbf7d0}
 .riskcard .txt{font-size:14px}.riskcard .txt b{display:block;margin-bottom:2px}
-.toc{background:var(--card);border:1px solid var(--line);border-radius:16px;
-  padding:18px 22px;margin-bottom:24px;box-shadow:var(--shadow)}
-.toc h2{font-size:15px;font-weight:700;color:var(--ink)}
-.toc ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.toc a{display:inline-block;padding:6px 12px;border-radius:999px;background:#f1f5f9;
+.toc{position:sticky;top:18px;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:16px;box-shadow:var(--shadow);
+  max-height:calc(100vh - 36px);overflow:auto}
+.toc h2{font-size:15px;font-weight:700;color:var(--ink);padding:2px 8px}
+.toc ul{list-style:none;display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.toc a{display:block;padding:8px 12px;border-radius:8px;background:transparent;
   color:#334155;text-decoration:none;font-size:13px;transition:background .15s,color .15s}
-.toc a:hover{background:#dbeafe;color:#1e40af}
+.toc a:hover{background:#f1f5f9;color:#1e40af}
+.toc a.active{background:#dbeafe;color:#1e40af;font-weight:600}
 .section{scroll-margin-top:20px}
 html{scroll-behavior:smooth}
 .rank{display:inline-flex;width:22px;height:22px;border-radius:6px;background:#eef2ff;color:#3730a3;
@@ -87,6 +91,13 @@ html{scroll-behavior:smooth}
 .footer{text-align:center;color:var(--sub);font-size:12.5px;margin-top:30px;line-height:1.9}
 .note{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:14px 16px;
   color:var(--sub);font-size:13px;margin-top:8px}
+@media(max-width:980px){
+  .layout{display:block}
+  .content{min-width:0}
+  .toc{position:static;margin-bottom:20px;max-height:none}
+  .toc ul{flex-direction:row;flex-wrap:wrap}
+  .toc a{display:inline-block;border-radius:999px;background:#f1f5f9}
+}
 @media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}
   .hero{padding:34px 24px}.hero h1{font-size:23px}}
 </style>
@@ -99,6 +110,7 @@ html{scroll-behavior:smooth}
   <span class="tag">分析维度 {{ secs|length }} 项</span>
 </div>
 <div class="wrap">
+  <div class="layout">
   <nav class="toc" aria-label="报告目录">
     <h2>目录</h2>
     <ul>
@@ -114,6 +126,7 @@ html{scroll-behavior:smooth}
       <li><a href="#notes">口径说明</a></li>
     </ul>
   </nav>
+  <main class="content">
   {% if 'overview' in secs and kpis %}
   <div class="kpis">
     {% for k in kpis %}<div class="kpi"><div class="v">{{ k.value }}</div><div class="l">{{ k.label }}</div></div>{% endfor %}
@@ -248,6 +261,8 @@ html{scroll-behavior:smooth}
   <div class="footer">
     本报告由 idatafield-mcp 自动生成 · 数据截至 {{ generatedAt }}
   </div>
+  </main>
+  </div>
 </div>
 <script>{{ echarts_js }}</script>
 <script>
@@ -308,6 +323,22 @@ pie('c_pricing', P.byPricing, true);
 trend('c_trend', P.publishTrend);
 pie('c_spacetype', DATA.spaces && DATA.spaces.byType, false);
 bar('c_sceneindustry', DATA.scenes && DATA.scenes.byIndustry, true, '#10b981');
+(function(){
+  const links = Array.from(document.querySelectorAll('.toc a[href^="#"]'));
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const targets = Array.from(map.keys()).map(id => document.getElementById(id)).filter(Boolean);
+  if(!targets.length) return;
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if(en.isIntersecting){
+        links.forEach(a => a.classList.remove('active'));
+        const link = map.get(en.target.id);
+        if(link) link.classList.add('active');
+      }
+    });
+  }, {rootMargin:'-15% 0px -75% 0px', threshold:0});
+  targets.forEach(t => io.observe(t));
+})();
 </script>
 </body>
 </html>"""
@@ -346,8 +377,10 @@ def render_html(analysis: dict, title: str, echarts_js: str) -> str:
             badge_text, badge_cls = "机会", "b-free"
         elif r.get("level") == "高":
             badge_text, badge_cls = "高", "b-high"
-        else:
+        elif r.get("level") == "中":
             badge_text, badge_cls = "中", "b-mid"
+        else:
+            badge_text, badge_cls = "低", "b-free"
         risk_rows.append(dict(r, badge=badge_text, badgeClass=badge_cls))
     demand_total = ov.get("demandTotal") or 0
     invalid_demands = sum(1 for d in (analysis.get("demands") or [])

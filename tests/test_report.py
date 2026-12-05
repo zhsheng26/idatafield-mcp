@@ -21,6 +21,8 @@ def test_html_report(ana, tmp_path):
     assert "echarts" in html
     assert "核心结论" in html
     assert "目录" in html and 'href="#risks"' in html
+    assert 'class="layout"' in html and 'class="content"' in html
+    assert "position:sticky" in html
     assert 'id="conclusions"' in html and 'id="risks"' in html
     assert "风险与机会" in html
     assert "行动建议" in html

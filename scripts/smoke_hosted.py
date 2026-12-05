@@ -31,6 +31,11 @@ async def main():
             assert "conversion" in sig, "signals missing conversion (not v0.5.0)"
             print("risks:", len(d.get("risks") or []), "| actions:", len(d.get("actions") or []))
             assert d.get("risks") and d.get("actions"), "missing risks/actions (not v0.6.0)"
+            narr = json.dumps({"risks": [{"kind": "risk", "level": "高", "title": "HOSTED_NARRATIVE_CHECK", "detail": "smoke"}], "actions": [{"priority": "P0", "title": "HOSTED_ACTION_CHECK", "detail": "smoke"}]}, ensure_ascii=False)
+            rr = await session.call_tool("generate_operations_report", {"sections": "overview", "format": "html", "narrative": narr})
+            rd = json.loads(rr.content[0].text)
+            print("narrative override:", [x.get("title") for x in rd.get("risks") or []])
+            assert any(x.get("title") == "HOSTED_NARRATIVE_CHECK" for x in rd.get("risks") or [])
             s = await session.call_tool("search_products", {"page_size": 1})
             sd = json.loads(s.content[0].text)
             print("search_products total:", sd.get("total"))

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from idatafield_mcp import analysis, catalog
 
@@ -96,6 +98,30 @@ def test_analysis_risks_filtered_by_sections(patched):
     a = analysis.build_operations_analysis(client=None, sections="pricing")
     assert all(r["section"] in ("overview", "pricing") for r in a["risks"])
     assert all(x["section"] in ("overview", "pricing") for x in a["actions"])
+
+
+def test_apply_narrative_overrides_defaults(patched):
+    a = analysis.build_operations_analysis(client=None)
+    assert analysis.apply_narrative(a, "") is a
+    narrative = json.dumps({
+        "risks": [{"kind": "risk", "level": "高", "title": "自定义风险",
+                   "detail": "覆盖文案 123"}],
+        "actions": [{"priority": "P0", "title": "自定义行动", "detail": "执行动作"}],
+    }, ensure_ascii=False)
+    out = analysis.apply_narrative(a, narrative)
+    assert out["risks"][0]["title"] == "自定义风险"
+    assert out["risks"][0]["level"] == "高"
+    assert out["actions"][0]["title"] == "自定义行动"
+    assert len(out["actions"]) == 1
+
+
+def test_apply_narrative_rejects_invalid(patched):
+    a = analysis.build_operations_analysis(client=None)
+    with pytest.raises(ValueError):
+        analysis.apply_narrative(a, "{bad json")
+    with pytest.raises(ValueError):
+        analysis.apply_narrative(a, json.dumps({
+            "actions": [{"priority": "P9", "title": "x", "detail": "y"}]}))
 
 
 def test_analysis_provider_concentration(patched):

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import collections
+import json
 from datetime import datetime
 
 import pandas as pd
@@ -557,3 +558,59 @@ def _build_risks_and_actions(a: dict, sig: dict) -> tuple:
     order = {"P0": 0, "P1": 1, "P2": 2}
     actions.sort(key=lambda x: order.get(x["priority"], 9))
     return risks, actions
+
+
+def apply_narrative(a: dict, narrative: str) -> dict:
+    """用 Skill 组织的风险/行动文案覆盖默认值。
+
+    narrative 为 JSON 字符串，结构：
+    {"risks": [{"kind": "risk|opportunity", "level": "高|中|低", "title": "...", "detail": "..."}],
+     "actions": [{"priority": "P0|P1|P2", "title": "...", "detail": "..."}]}
+    未提供 narrative 时保留 _build_risks_and_actions 的默认结果。
+    """
+    if not narrative or not narrative.strip():
+        return a
+    try:
+        data = json.loads(narrative)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"narrative 不是合法 JSON：{e}") from e
+    if not isinstance(data, dict):
+        raise ValueError("narrative 必须是 JSON 对象")
+
+    def _text(item: dict, key: str) -> str:
+        value = str(item.get(key) or "").strip()
+        if not value:
+            raise ValueError(f"narrative 条目缺少 {key}")
+        return value
+
+    if "risks" in data:
+        items = data["risks"]
+        if not isinstance(items, list):
+            raise ValueError("narrative.risks 必须是数组")
+        risks = []
+        for item in items[:8]:
+            if not isinstance(item, dict):
+                raise ValueError("narrative.risks 的条目必须是对象")
+            kind = item.get("kind") or "risk"
+            if kind not in ("risk", "opportunity"):
+                raise ValueError("narrative.risks.kind 只能是 risk 或 opportunity")
+            level = str(item.get("level") or ("机会" if kind == "opportunity" else "中"))
+            risks.append({"kind": kind, "level": level,
+                          "title": _text(item, "title"), "detail": _text(item, "detail")})
+        a["risks"] = risks
+
+    if "actions" in data:
+        items = data["actions"]
+        if not isinstance(items, list):
+            raise ValueError("narrative.actions 必须是数组")
+        actions = []
+        for item in items[:5]:
+            if not isinstance(item, dict):
+                raise ValueError("narrative.actions 的条目必须是对象")
+            priority = str(item.get("priority") or "").strip().upper()
+            if priority not in ("P0", "P1", "P2"):
+                raise ValueError("narrative.actions.priority 只能是 P0/P1/P2")
+            actions.append({"priority": priority,
+                            "title": _text(item, "title"), "detail": _text(item, "detail")})
+        a["actions"] = actions
+    return a

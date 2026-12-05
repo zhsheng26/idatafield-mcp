@@ -30,7 +30,7 @@ uv run python scripts/e2e_check.py       # 登录/维度/个人报告贯通
 uv run python scripts/smoke_hosted.py    # 托管 Streamable HTTP 冒烟（需 .tools/remote_url.txt）
 ```
 
-## 关键事实（截至 v0.6.1）
+## 关键事实（截至 v0.6.2）
 
 - PyPI 包：`idatafield-mcp`；GitHub：`zhsheng26/idatafield-mcp`。
 - Git remote 必须走 SSH 443：`ssh://git@ssh.github.com:443/zhsheng26/idatafield-mcp.git`
